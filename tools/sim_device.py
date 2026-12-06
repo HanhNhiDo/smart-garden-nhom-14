@@ -12,6 +12,10 @@ import time
 
 import aiomqtt
 
+for _s in (sys.stdout, sys.stderr):  # Windows: in tiếng Việt cả khi chuyển hướng ra file/pipe
+    if hasattr(_s, "reconfigure"):
+        _s.reconfigure(encoding="utf-8", errors="replace")
+
 
 def ms() -> int:
     return int(time.time() * 1000)

@@ -3,6 +3,7 @@
 Chạy:  python tools/e2e_check.py --base http://localhost:3000/api
 """
 import argparse
+import sys
 import time
 import uuid
 from datetime import datetime, timedelta, timezone
@@ -10,6 +11,10 @@ from datetime import datetime, timedelta, timezone
 UTC = timezone.utc  # datetime.UTC chỉ có từ Python 3.11
 
 import httpx
+
+for _s in (sys.stdout, sys.stderr):  # Windows: in tiếng Việt cả khi chuyển hướng ra file/pipe
+    if hasattr(_s, "reconfigure"):
+        _s.reconfigure(encoding="utf-8", errors="replace")
 
 p = argparse.ArgumentParser()
 p.add_argument("--base", default="http://localhost:3000/api")
