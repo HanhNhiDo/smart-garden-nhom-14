@@ -1,74 +1,75 @@
-# Smart Garden frontend
+# Smart Garden · Nhóm 14
 
-Web app giao diện tiếng Việt cho mô hình Smart Garden ba vùng tưới của Nhóm 14. Phạm vi dự án này là frontend; không bao gồm firmware hoặc backend.
+Ứng dụng web tiếng Việt để theo dõi và tưới ba vùng trồng. Mỗi vùng có một cảm biến độ ẩm đất, một bơm và ngưỡng tưới riêng. Cả vườn dùng chung cảm biến nhiệt độ, độ ẩm không khí, ánh sáng và phao báo cạn nước.
 
-## Chạy dự án
+Repo này chứa **frontend React + TypeScript**. Các màn hình đăng nhập, tổng quan, lịch sử, cảnh báo và cài đặt đã chạy được bằng dữ liệu mô phỏng. Để điều khiển bơm thật, nhóm cần hoàn thiện firmware trên ESP32-C3 và backend. Nên nối thử **một vùng từ đầu đến cuối** trước khi lắp và kiểm tra đủ ba vùng.
 
-Yêu cầu Node.js 22 trở lên và npm.
+## Mở giao diện để thử
 
-```powershell
-npm install
+Cài Node.js 22 và npm. Từ thư mục gốc của repo, chạy lần lượt:
+
+```sh
+npm ci
 npm run dev
 ```
 
-Mở địa chỉ Vite in ra (mặc định http://localhost:5173). Để mở trên điện thoại, kết nối cùng Wi-Fi rồi dùng địa chỉ IPv4 máy tính với cổng 5173. Máy tính cần cho phép kết nối vào cổng này.
+Mở địa chỉ Vite in ra, thường là [localhost:5173](http://localhost:5173). Đăng nhập bản demo bằng tài khoản **nhom14**, mật khẩu **vuon14**. Để mở trên điện thoại, kết nối cùng Wi-Fi với máy tính rồi dùng địa chỉ **Network** do Vite hiển thị.
 
-```powershell
-npm run build
-npm run preview
-npm test
-```
+Ở trang **Tổng quan**, chọn **Chỉnh ngưỡng** trên một vùng để đổi loại cây, vị trí, chế độ và ngưỡng tưới. Chọn **Thử tình huống → Bình cạn nước** để xem khi nào nút tưới bị khóa. Chuyển lại trạng thái bình thường rồi mở **Cảnh báo → Lịch sử cảnh báo** để xem thời điểm sự cố kết thúc. Các thao tác này chạy trên trình duyệt trong chế độ mô phỏng.
 
-## Đăng nhập
+## Phần việc của nhóm phần cứng và firmware
 
-Tài khoản mô phỏng là nhom14, mật khẩu vuon14. Phiên demo được lưu trong tab đang dùng. Chế độ API dùng cookie phiên của backend theo API_CONTRACT.md.
+1. **Đối chiếu từng vùng trên mô hình.** Dán nhãn 1, 2, 3 lên đầu dò và đường ống tương ứng. Hiệu chuẩn từng đầu dò với đất khô và ẩm. Khi thử vùng 1, ghi nhận đúng cảm biến thay đổi và chỉ bơm vùng 1 chạy.
+2. **Gửi số đo và trạng thái.** Mỗi bản tin cần có mã thiết bị, mã vùng và thời điểm đo. Chu kỳ báo cáo số đo dự kiến khoảng 5 phút. Gửi thay đổi trạng thái bơm, phao và khóa tưới ngay để web kịp cập nhật. Độ ẩm đất và ánh sáng dùng thang tương đối 0–100. Khi cảm biến đất lỗi, báo giá trị thiếu để backend trả `null`.
+3. **Áp dụng cấu hình theo vùng.** Ở chế độ tự động, so độ ẩm với ngưỡng của chính vùng đó. Bản mẫu dùng thời gian bật bơm 1–3 giây, chờ nước ngấm 60–600 giây và tối đa 1–3 lần bật mỗi lượt. Báo lại cấu hình đã áp dụng để backend trả kết quả cho web.
+4. **Thực hiện lệnh và phản hồi.** Nhận mã lệnh, vùng, thao tác tưới hoặc dừng và hạn thực hiện. Ưu tiên lệnh dừng. Với lệnh tưới, kiểm tra điều kiện tại thiết bị, chạy tối đa một bơm rồi báo lúc bắt đầu, lúc dừng hoặc lý do từ chối.
+5. **Kiểm tra khi có sự cố.** Khi khởi động, cả ba bơm phải tắt và chờ nhấn nút ARM trên thiết bị. Phao báo cạn hoặc đứt dây phải làm bơm dừng và khóa tưới. Khi mất Wi-Fi, bộ đếm trên board vẫn phải dừng bơm đúng hạn. Sau khi cấp điện lại, bỏ lệnh cũ.
 
-## Nguồn dữ liệu
+**Bàn giao cho bạn làm backend:** bảng ánh xạ vùng với cảm biến và bơm, một bản tin số đo thật, một cặp lệnh–phản hồi thành công và một ví dụ lệnh bị từ chối. Hai bên cần chốt giao thức ESP32 ↔ backend, địa chỉ kết nối và định dạng bản tin. API dưới đây dành cho kết nối **web ↔ backend**.
 
-Mặc định chạy mock, không gửi lệnh đến phần cứng. Thanh màu kem luôn ghi rõ dữ liệu mô phỏng. “Thử tình huống” có bình cạn, offline, chưa ARM, lỗi cảm biến và phản hồi lệnh thất bại. Chế độ tự động trong demo là trạng thái cấu hình, không tự chạy lịch hoặc giả lập bộ điều khiển ngưỡng của firmware.
+## Phần việc của nhóm backend và cơ sở dữ liệu
 
-Cấu hình vùng demo lưu tại localStorage `sg-config-v1`; lịch sử cảnh báo và trạng thái đã đọc lưu tại sg-alerts-v1. Nhật ký điều khiển và lệnh demo chỉ tồn tại trong phiên mở trang. Reload tạo lại dữ liệu mẫu. Biểu đồ mock sinh dữ liệu theo khoảng chọn, tối đa khoảng 121 điểm mỗi vùng.
+Backend nhận số đo từ ESP32, lưu lịch sử, chuyển lệnh từ web đến đúng vùng và trả phản hồi của thiết bị về web. Các đường dẫn dưới đây tính từ URL gốc của API. Kiểu dữ liệu, ví dụ JSON và mã lỗi nằm trong [hợp đồng API](./API_CONTRACT.md).
 
-Để nối backend, sao chép `.env.example` thành `.env.local`:
+| Chức năng | API frontend đang gọi | Việc backend cần hoàn thành |
+|---|---|---|
+| Đăng nhập | `POST /session`, `GET /session`, `DELETE /session` | Kiểm tra tài khoản, cấp cookie phiên HttpOnly, trả 401 khi phiên hết hạn và thu hồi phiên khi đăng xuất. |
+| Tổng quan | `GET /garden` | Trả đủ ba vùng, số đo môi trường, trạng thái bơm, ARM, phao, cảnh báo và nhật ký. Lấy `lastSeen` từ lần liên lạc gần nhất của thiết bị. |
+| Lịch sử và CSV | `GET /readings` | Lọc theo vùng và khoảng thời gian. Lưu thời gian UTC, trả tối đa 360 điểm theo yêu cầu của web. Khi gộp số liệu, dùng cùng mốc thời gian cho cả ba vùng. |
+| Tưới và dừng | `POST /commands`, `GET /commands/:id` | Chống gửi trùng theo `requestId`, kiểm tra `expiresAt` và lưu kết quả. Khi vừa nhận yêu cầu, trả `pending`. Chỉ báo `running` hoặc `completed` sau phản hồi tương ứng từ board. |
+| Cài đặt vùng | `PUT /zones/:id/config` | Lưu tên vùng, cây, vị trí và cấu hình tưới. Chờ board xác nhận áp dụng thông số tưới rồi mới trả thành công. |
+| Cảnh báo | `GET /garden`, `POST /alerts/:id/acknowledge` | Mỗi lần phát sinh có ID riêng. Ghi thời điểm bắt đầu và kết thúc để giữ lịch sử. Thao tác đánh dấu đã đọc chỉ cập nhật `acknowledged`. |
+
+**Bàn giao cho bạn làm frontend:** URL gốc của API, tài khoản thử nghiệm và mã thiết bị đã kết nối. Gửi thông tin đăng nhập thật cho nhóm qua kênh riêng. Nếu frontend và backend khác origin, cấu hình CORS cho đúng địa chỉ web và cho phép gửi cookie phiên.
+
+## Kết nối frontend với backend
+
+Sao chép `.env.example` thành `.env.local` tại thư mục gốc. Ví dụ khi chạy cả hai phần trên cùng máy:
 
 ```dotenv
 VITE_DATA_MODE=api
 VITE_API_BASE_URL=http://localhost:3000/api
 ```
 
-Khởi động lại Vite sau khi sửa env. Chế độ API không tự rơi về dữ liệu mock khi gặp lỗi. Backend cần cung cấp hợp đồng trong [API_CONTRACT.md](./API_CONTRACT.md), cấu hình CORS cho origin frontend và triển khai xác thực phù hợp trước khi mở ra Internet. Biến `VITE_` công khai trong trình duyệt; không đặt khóa bí mật thiết bị ở đây.
+Khởi động lại Vite và đăng nhập bằng tài khoản do backend cấp. Khi dùng web trên Vercel, đặt hai biến trong cấu hình dự án Vercel, thay URL bằng **địa chỉ HTTPS của backend** rồi triển khai lại frontend. Các biến bắt đầu bằng `VITE_` được đưa vào mã chạy trong trình duyệt.
 
-## Màn hình
+## Kiểm thử chung trước buổi demo
 
-- Tổng quan: trạng thái kết nối/ARM/nước, môi trường, ba thẻ vùng, điều khiển một xung, biểu đồ và hoạt động mới.
-- Lịch sử: chọn vùng, chỉ số, 24 giờ/7 ngày/30 ngày hoặc khoảng tùy chọn; bảng phân trang; tải CSV các điểm đang truy vấn; nhật ký điều khiển.
-- Cảnh báo: lọc chưa xem/đã xem/tất cả, đánh dấu đã xem.
-- Cài đặt: đổi tên, ngưỡng, chế độ và giới hạn tưới từng vùng; thông tin thiết bị.
+| Thử trên mô hình | Kết quả cần đối chiếu |
+|---|---|
+| Làm ẩm đất ở vùng 1 | Số đo trên board, bản ghi trong cơ sở dữ liệu và số hiển thị trên web khớp nhau. Lịch sử hiển thị đúng vùng và giờ Việt Nam. |
+| Đặt ngưỡng mới cho vùng 2 rồi tải lại trang | Web và board giữ đúng ngưỡng mới. Cấu hình hai vùng còn lại giữ giá trị ban đầu. |
+| Gửi lệnh tưới một vùng, sau đó yêu cầu tưới vùng khác | Mục tiêu nhận xác nhận từ thiết bị trong 5 giây khi mạng ổn định. Chỉ một bơm chạy. Kiểm tra cả nút dừng và thời điểm bơm thực sự tắt. |
+| Thử tưới tự động với đất dưới ngưỡng | Board tưới đúng vùng, chờ nước ngấm rồi đo lại và tuân thủ giới hạn của lượt tưới. |
+| Hạ phao hoặc rút dây phao khi đang tưới | Mục tiêu bơm dừng trong 1 giây tại board. Web hiển thị cảnh báo. Sau khi thêm nước và ARM lại, sự cố đã kết thúc vẫn còn trong lịch sử. |
+| Ngắt Wi-Fi rồi cấp nguồn lại | Bơm dừng đúng hạn khi mất mạng. Sau khi khởi động lại, bơm chờ ARM và lệnh cũ không chạy lại. |
 
-Thời gian lưu/truyền ISO 8601 UTC; trình bày theo Asia/Ho_Chi_Minh. Khoảng ngày giờ tùy chọn được hiểu là giờ Việt Nam. Ẩm đất và sáng là chỉ số tương đối 0–100. Không hiển thị lượng nước đã tưới, % bình hoặc lux.
+Các phép thử trên cần ghi kết quả thực tế khi có thiết bị. Để kiểm tra riêng frontend, chạy:
 
-Frontend polling trạng thái mỗi 3 giây và phản hồi lệnh mỗi 800 ms. Giao diện khóa khi dữ liệu cũ hơn 10 phút, mất kết nối hoặc request trạng thái lỗi. Những khóa này hỗ trợ UX; kiểm tra an toàn và thời hạn lệnh bắt buộc thực hiện lại ở backend/firmware.
+```sh
+npm test
+npm run build
+npm run preview
+```
 
-## Thiết kế
-
-Tham khảo ngày 06/12/2026:
-
-- [Planta](https://getplanta.com/): ngữ cảnh chăm cây và cách gắn cây với hoạt động chăm sóc.
-- [Blynk Web Console](https://www.blynk.io/platform/web-console): tổ chức theo dõi và điều khiển thiết bị.
-- [Arduino Cloud dashboards](https://docs.arduino.cc/arduino-cloud/dashboards/dashboards/): dữ liệu dưới dạng widget và bố cục mobile.
-
-Thiết kế riêng dùng nền kem, xanh lá, minh họa cây SVG nội bộ, Lucide icons và biểu đồ Recharts. Giao diện dùng Segoe UI và phông hệ thống dự phòng, cỡ chữ nội dung 16 px và nhãn 14 px. Không cần dịch vụ hình ảnh bên ngoài.
-
-## Cấu trúc
-
-`src/App.tsx`: màn hình và tương tác; `src/api.ts`: interface API, HTTP adapter, mock adapter; `src/types.ts`: dữ liệu; `src/Plant.tsx`: minh họa; `src/styles.css`: responsive; `src/api.test.ts`: kiểm thử các tình huống điều khiển.
-
-## Kiểm tra đã thực hiện
-
-- Build TypeScript và bản production thành công; 11 kiểm thử Vitest đạt.
-- Kiểm tra Chromium: tưới/dừng, khóa khi cạn nước, lưu cấu hình qua tải lại, lọc lịch sử, tải CSV, xem cảnh báo, menu và hộp thoại điện thoại.
-- Kiểm tra bố cục không tràn ngang ở 390, 768 và 1024 px; kiểm tra ảnh desktop 1440 px.
-- Kiểm tra HTTP adapter bằng response giả lập ở lớp mạng: gửi lệnh, nhận xác nhận; lỗi API không tự chuyển sang mock. Chưa kiểm thử với backend hoặc phần cứng thật.
-- Kiểm tra mã yêu cầu vẫn tạo được trên HTTP mạng nội bộ, nơi `crypto.randomUUID` có thể không có.
-
-Script `scripts/verify-ui.mjs` kiểm tra hai Vite server: mock tại cổng 5173 và API tại cổng 5174 (API response được Playwright giả lập). Cần cài Chromium bằng `npx playwright install chromium`. Trong môi trường hiện tại, browser được cài vào `.playwright`; đặt `PLAYWRIGHT_BROWSERS_PATH` thành đường dẫn thư mục đó trước khi chạy script. Ảnh kiểm tra nằm trong `qa/`, không nằm trong bản build.
+`npm test` kiểm tra logic mô phỏng bằng Vitest. `npm run preview` mở bản vừa build để nhóm duyệt giao diện trước khi triển khai.
