@@ -1,5 +1,7 @@
 # Smart Garden · Nhóm 14
 
+**[Mở bản demo Smart Garden](https://smart-garden-nhom-14.vercel.app)**
+
 Ứng dụng web tiếng Việt để theo dõi và tưới ba vùng trồng. Mỗi vùng có một cảm biến độ ẩm đất, một bơm và ngưỡng tưới riêng. Cả vườn dùng chung cảm biến nhiệt độ, độ ẩm không khí, ánh sáng và phao báo cạn nước.
 
 Repo này chứa **frontend React + TypeScript**. Các màn hình đăng nhập, tổng quan, lịch sử, cảnh báo và cài đặt đã chạy được bằng dữ liệu mô phỏng. Để điều khiển bơm thật, nhóm cần hoàn thiện firmware trên ESP32-C3 và backend. Nên nối thử **một vùng từ đầu đến cuối** trước khi lắp và kiểm tra đủ ba vùng.
