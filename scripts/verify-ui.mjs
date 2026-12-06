@@ -27,18 +27,18 @@ try {
   assert.equal(await page.locator('.zone-card').count(), 3);
   await page.screenshot({ path: 'qa/desktop-overview.png', fullPage: true });
   await page.getByRole('button', { name: 'Tưới ngay', exact: true }).nth(1).click();
-  await page.getByRole('button', { name: 'Tưới thử', exact: true }).click();
+  await page.getByRole('button', { name: 'Bắt đầu tưới', exact: true }).click();
   await page.locator('.command-strip').getByText('Đang tưới', { exact: true }).waitFor();
   assert.equal(await page.locator('.zone-card .watering').count(), 1);
   await page.locator('.command-strip').getByRole('button', { name: 'Dừng', exact: true }).click();
   await page.locator('.command-strip').waitFor({ state: 'detached' });
 
   await page.getByRole('button', { name: 'Thử tình huống' }).click();
-  await page.getByLabel('Tình huống mô phỏng').selectOption('empty');
+  await page.getByLabel('Tình huống kiểm thử').selectOption('empty');
   await page.getByText('Bình chứa đã cạn nước', { exact: true }).waitFor();
   for (const button of await page.getByRole('button', { name: 'Tưới ngay', exact: true }).all()) assert.equal(await button.isDisabled(), true);
   await page.screenshot({ path: 'qa/desktop-empty.png', fullPage: true });
-  await page.getByLabel('Tình huống mô phỏng').selectOption('normal');
+  await page.getByLabel('Tình huống kiểm thử').selectOption('normal');
   await page.getByRole('button', { name: 'Cấu hình vùng 2', exact: true }).click();
   await page.getByLabel('Tên vùng', { exact: true }).fill('Góc xanh thử nghiệm');
   await page.getByRole('button', { name: 'Lưu cấu hình', exact: true }).click();

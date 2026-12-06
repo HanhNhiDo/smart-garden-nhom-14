@@ -243,3 +243,4 @@ button svg, .nav-item svg { flex-shrink: 0; }
 .profile { display:grid; grid-template-columns:32px 1fr 40px; align-items:center; gap:10px; }
 .signout { display:grid; place-items:center; width:40px; height:40px; margin:0; padding:0; border-radius:10px; color:#436450; background:#f1f5ee; }
 .signout:hover,.signout:focus-visible { background:#e2ecdf; color:#214b33; }
+.demo-strip { justify-content:flex-end; padding:0; border:0; background:transparent; } .demo-strip button { color:var(--green); min-height:36px; }
