@@ -107,13 +107,9 @@ Mở **http://localhost:5173** (không dùng `127.0.0.1`), đăng nhập. Thử 
 
 IP có thể đổi khi đổi mạng hoặc khởi động lại router. Muốn cố định thì đặt "DHCP reservation" cho laptop trong trang quản trị router.
 
-**2.3. Mở cổng 1883 trên Windows Firewall.** PowerShell chạy bằng quyền Administrator:
+**2.3. Tường lửa: thường không cần làm gì.** Broker chạy trong Docker, và lần đầu cài Docker Desktop, Windows đã hỏi cho phép `Docker Desktop Backend` (đã bấm Allow). Rule đó chỉ áp dụng cho đúng loại mạng (Public/Private) được chọn lúc bấm Allow, nên **để nguyên loại mạng** của Wi-Fi, đừng đổi. Chỉ khi board báo `mqtt:--` mà mọi thứ khác đúng thì mới kiểm tra: PowerShell chạy `Get-NetFirewallRule -DisplayName "Docker Desktop Backend" | Select Profile, Action`.
 
-```powershell
-New-NetFirewallRule -DisplayName "MQTT 1883" -Direction Inbound -Protocol TCP -LocalPort 1883 -Action Allow
-```
-
-Nếu Wi-Fi đang để kiểu mạng **Public**, chuyển sang **Private** (Settings → Network → Wi-Fi → Network profile type).
+> Broker nằm trên laptop nên board phải tới được IP nội bộ của laptop, tức là **cùng một mạng Wi-Fi**. Mạng trường/công ty thường chặn các thiết bị gọi nhau trực tiếp, nên dùng Wi-Fi nhà hoặc hotspot điện thoại. Nếu muốn board và laptop ở hai mạng khác nhau, phải chuyển broker lên cloud (cần thêm TLS và tài khoản MQTT).
 
 **2.4. Nạp.** Arduino IDE → Board **ESP32 Dev Module** → chọn cổng COM → Upload. Mở Serial Monitor **115200**. Cứ 5 giây board in một dòng:
 
@@ -124,7 +120,7 @@ Nếu Wi-Fi đang để kiểu mạng **Public**, chuyển sang **Private** (Set
 | Thấy gì | Nguyên nhân thường gặp |
 |---|---|
 | `wifi:--` mãi | Sai tên/mật khẩu, hoặc Wi-Fi 5 GHz |
-| `wifi:ok mqtt:--`, dòng `[mqtt] loi -2` | Sai `MQTT_HOST`, firewall chặn 1883, Docker chưa chạy |
+| `wifi:ok mqtt:--`, dòng `[mqtt] loi -2` | Sai `MQTT_HOST`, laptop và board khác mạng Wi-Fi, Docker chưa chạy, tường lửa (mục 2.3) |
 | `[cam bien] ... LOI` | Dây I2C (SDA 21, SCL 22) hoặc sai địa chỉ cảm biến |
 
 **2.5.** Mở lại <http://localhost:3000/api/health>, và tải lại web.
