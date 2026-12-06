@@ -5,7 +5,9 @@ Chạy:  python tools/e2e_check.py --base http://localhost:3000/api
 import argparse
 import time
 import uuid
-from datetime import UTC, datetime, timedelta
+from datetime import datetime, timedelta, timezone
+
+UTC = timezone.utc  # datetime.UTC chỉ có từ Python 3.11
 
 import httpx
 
