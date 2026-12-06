@@ -99,7 +99,7 @@ Mở **http://localhost:5173** (không dùng `127.0.0.1`), đăng nhập. Thử 
 
 **2.1. Thông tin Wi-Fi.** Trong `firmware/smart_garden/`, sao chép `secrets.example.h` thành `secrets.h` rồi điền Wi-Fi. ESP32 **chỉ bắt được Wi-Fi 2.4 GHz** và phải cùng mạng với laptop.
 
-**2.2. Địa chỉ backend.** Trên laptop chạy `ipconfig`, lấy **IPv4 của mục "Wireless LAN adapter Wi-Fi"** (bỏ qua các mục VirtualBox, WSL, vEthernet). Điền vào `config.h`:
+**2.2. Địa chỉ backend.** Trên laptop chạy `ipconfig`, lấy **IPv4 của mục "Wireless LAN adapter Wi-Fi"** (bỏ qua các mục VirtualBox, WSL, vEthernet). Điền vào `secrets.h`:
 
 ```c
 #define MQTT_HOST "192.168.x.y"
