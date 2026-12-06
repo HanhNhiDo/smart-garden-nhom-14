@@ -5,8 +5,13 @@
 // Lần đầu: sao chép secrets.example.h thành secrets.h rồi điền.
 #include "secrets.h"
 
-// MQTT_HOST (IP của máy chạy backend) nằm trong secrets.h vì mỗi máy, mỗi mạng một khác.
+// Địa chỉ broker MQTT (MQTT_HOST, MQTT_PORT, MQTT_TLS, tài khoản) nằm trong secrets.h.
+#ifndef MQTT_PORT
 #define MQTT_PORT     1883
+#endif
+#ifndef MQTT_TLS
+#define MQTT_TLS      0
+#endif
 
 // Phải trùng DEVICE_ID trong backend/.env
 #define DEVICE_ID     "SG-014"

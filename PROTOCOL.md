@@ -1,6 +1,6 @@
 # Giao thức ESP32 ↔ backend (MQTT)
 
-Broker MQTT chạy cùng máy với backend (Mosquitto, cổng 1883). ESP32 và backend đều là client.
+ESP32 và backend đều là client của một broker MQTT: broker trên cloud (HiveMQ Cloud, TLS cổng 8883, có tài khoản) để board chạy độc lập với laptop, hoặc Mosquitto trong `docker compose` (cổng 1883, board và laptop cùng mạng).
 Mọi topic bắt đầu bằng `sg/<deviceId>/`, ví dụ `sg/SG-014/telemetry`. Payload là JSON UTF-8.
 Thời gian dùng **epoch milliseconds (UTC)**.
 

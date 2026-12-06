@@ -6,10 +6,17 @@
 #define WIFI_SSID     "TEN_WIFI"
 #define WIFI_PASSWORD "MAT_KHAU_WIFI"
 
-// IP Wi-Fi của laptop chạy backend + Mosquitto (lệnh ipconfig, mục "Wireless LAN adapter Wi-Fi").
-// Laptop và ESP32 phải cùng mạng Wi-Fi. Đổi mạng thì IP đổi, nhớ sửa lại rồi nạp lại.
-#define MQTT_HOST     "192.168.1.10"
+// ----- MQTT broker -----
+// Cách 1 (khuyên dùng): broker trên cloud, ví dụ HiveMQ Cloud. Board chạy độc lập, chỉ cần Wi-Fi có Internet.
+#define MQTT_HOST     "xxxxxxxx.s1.eu.hivemq.cloud"   // Cluster URL, không có "https://" hay cổng
+#define MQTT_PORT     8883
+#define MQTT_TLS      1
+#define MQTT_USER     "ten-dang-nhap-cho-esp32"
+#define MQTT_PASS     "mat-khau"
 
-// Để trống nếu Mosquitto cho phép ẩn danh
-#define MQTT_USER     ""
-#define MQTT_PASS     ""
+// Cách 2: broker Mosquitto trên laptop (docker compose). Board và laptop phải cùng mạng Wi-Fi.
+// #define MQTT_HOST  "192.168.1.10"   // IP Wi-Fi của laptop (ipconfig)
+// #define MQTT_PORT  1883
+// #define MQTT_TLS   0
+// #define MQTT_USER  ""
+// #define MQTT_PASS  ""
