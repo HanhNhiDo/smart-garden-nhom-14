@@ -13,6 +13,7 @@
  */
 
 #include <WiFi.h>
+#include <WiFiClientSecure.h>
 #include <PubSubClient.h>
 #include <ArduinoJson.h>
 #include <Preferences.h>
@@ -23,6 +24,7 @@
 #include <sys/time.h>
 #include <math.h>
 #include "config.h"
+#include "ca_cert.h"
 
 #define FW_VERSION "1.0.0"
 
@@ -80,8 +82,12 @@ int armStable = HIGH, armLastRead = HIGH;
 unsigned long armChangedAt = 0;
 
 // ---------------- Thư viện ----------------
-WiFiClient wifiClient;
-PubSubClient mqtt(wifiClient);
+#if MQTT_TLS
+WiFiClientSecure netClient;   // MQTT qua TLS (broker cloud, cổng 8883)
+#else
+WiFiClient netClient;         // MQTT thường (broker trong mạng LAN, cổng 1883)
+#endif
+PubSubClient mqtt(netClient);
 Preferences prefs;
 Adafruit_AHTX0 aht;
 Adafruit_BMP280 bmp;
@@ -294,10 +300,11 @@ void sendTelemetry() {
 
 // In số đo ra Serial mỗi 5 giây, kể cả khi chưa có Wi-Fi/MQTT (dùng để hiệu chuẩn)
 void printStatus() {
-  Serial.printf("[do] dat %d/%d/%d (tho %d/%d/%d)  nuoc %d(%s)  T=%.1f H=%.1f lux=%.0f  %s  wifi:%s mqtt:%s\n",
+  Serial.printf("[do] dat %d/%d/%d (tho %d/%d/%d)  nuoc %d(%s)  T=%.1f H=%.1f lux=%.0f  %s  wifi:%s gio:%s mqtt:%s\n",
                 zs[0].moisture, zs[1].moisture, zs[2].moisture, zs[0].raw, zs[1].raw, zs[2].raw,
                 waterRaw, waterOk ? "ok" : "CAN", envT, envH, envLux, armed ? "ARMED" : "khoa",
-                WiFi.status() == WL_CONNECTED ? "ok" : "--", mqtt.connected() ? "ok" : "--");
+                WiFi.status() == WL_CONNECTED ? "ok" : "--", timeSynced() ? "ok" : "--",
+                mqtt.connected() ? "ok" : "--");
 }
 
 // ============================================================ bơm
@@ -463,13 +470,17 @@ void ensureConnections() {
   // mqtt.connect() chặn vòng lặp vài giây nếu không tới được broker: không thử khi bơm đang chạy
   // để pumpWatchdog() luôn tắt bơm đúng hạn.
   if (runningZone >= 0) return;
+#if MQTT_TLS
+  // TLS cần giờ đúng để kiểm tra hạn chứng chỉ: chờ đồng bộ NTP xong mới kết nối
+  if (!timeSynced()) return;
+#endif
   if (millis() - lastMqttTryMs < 5000) return;
   lastMqttTryMs = millis();
   String clientId = String(DEVICE_ID) + "-" + String((uint32_t)ESP.getEfuseMac(), HEX);
   String willTopic = topicBase + "online";
   const char *user = strlen(MQTT_USER) ? MQTT_USER : nullptr;
   const char *pass = strlen(MQTT_PASS) ? MQTT_PASS : nullptr;
-  Serial.printf("[mqtt] ket noi %s:%d ...\n", MQTT_HOST, MQTT_PORT);
+  Serial.printf("[mqtt] ket noi %s:%d%s ...\n", MQTT_HOST, MQTT_PORT, MQTT_TLS ? " (TLS)" : "");
   if (mqtt.connect(clientId.c_str(), user, pass, willTopic.c_str(), 1, true, "0")) {
     Serial.println("[mqtt] da ket noi");
     mqtt.publish(willTopic.c_str(), "1", true);
@@ -478,7 +489,12 @@ void ensureConnections() {
     stateDirty = true;
     lastTelemetryMs = 0;  // gửi số đo ngay
   } else {
+    // -2: không kết nối được (sai host/cổng, mạng không ra Internet, lỗi TLS); 4: sai tài khoản; 5: không có quyền
     Serial.printf("[mqtt] loi %d, thu lai sau 5 s\n", mqtt.state());
+#if MQTT_TLS
+    char err[100];
+    if (netClient.lastError(err, sizeof(err)) != 0) Serial.printf("[mqtt] TLS: %s\n", err);
+#endif
   }
 }
 
@@ -522,6 +538,10 @@ void setup() {
   WiFi.begin(WIFI_SSID, WIFI_PASSWORD);
   configTime(0, 0, "pool.ntp.org", "time.google.com");
 
+#if MQTT_TLS
+  netClient.setCACert(MQTT_CA_CERT);
+  netClient.setHandshakeTimeout(10);  // giây: không treo vòng lặp quá lâu khi mạng chập chờn
+#endif
   mqtt.setServer(MQTT_HOST, MQTT_PORT);
   mqtt.setCallback(onMqttMessage);
   mqtt.setBufferSize(1024);

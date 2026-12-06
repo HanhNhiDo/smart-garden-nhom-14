@@ -28,6 +28,8 @@ MQTT_HOST = os.getenv("MQTT_HOST", "localhost")
 MQTT_PORT = int(os.getenv("MQTT_PORT", "1883"))
 MQTT_USERNAME = os.getenv("MQTT_USERNAME") or None
 MQTT_PASSWORD = os.getenv("MQTT_PASSWORD") or None
+# true khi dùng broker trên cloud (HiveMQ Cloud...) qua TLS, thường cổng 8883
+MQTT_TLS = _bool("MQTT_TLS", False)
 
 DEVICE_ID = os.getenv("DEVICE_ID", "SG-014")
 

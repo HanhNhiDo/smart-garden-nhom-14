@@ -2,10 +2,33 @@
 
 Firmware tự tưới theo ngưỡng, nhận lệnh từ web qua MQTT và giữ các khóa an toàn tại board. Giao thức với backend: [PROTOCOL.md](../PROTOCOL.md).
 
+## 0. Tạo broker MQTT trên cloud (một lần)
+
+Board gửi dữ liệu và nhận lệnh qua một broker MQTT trên Internet, nên **board chạy độc lập**: chỉ cần bắt được Wi-Fi có Internet, laptop chạy backend ở mạng nào cũng được.
+
+1. Đăng ký tại <https://console.hivemq.cloud> → **Create New Cluster** → chọn gói **Serverless (Free)**.
+2. Mở cluster → tab **Overview**: chép **Cluster URL** (dạng `abc123.s1.eu.hivemq.cloud`) và **Port** `8883`.
+3. Tab **Access Management** → **Credentials** → tạo 2 tài khoản, quyền **Publish and Subscribe**:
+   - `esp32-sg014`: dùng cho board, điền vào `secrets.h`.
+   - `backend`: dùng cho backend, điền vào `.env` ở thư mục gốc repo.
+   Mỗi tài khoản một mật khẩu riêng, dài và ngẫu nhiên. Không dùng broker công cộng không mật khẩu (như `test.mosquitto.org`): ai cũng gửi được lệnh bật bơm.
+
+`.env` của backend khi dùng broker cloud (rồi chạy `docker compose up -d`):
+
+```dotenv
+MQTT_HOST=abc123.s1.eu.hivemq.cloud
+MQTT_PORT=8883
+MQTT_TLS=true
+MQTT_USERNAME=backend
+MQTT_PASSWORD=...
+```
+
+Muốn quay về broker Mosquitto trên laptop (board và laptop cùng Wi-Fi): xóa 5 dòng trên khỏi `.env`, và dùng "Cách 2" trong `secrets.h`.
+
 ## 1. Nạp firmware
 
 1. Arduino IDE → Board **ESP32 Dev Module**. Library Manager cài: **PubSubClient**, **ArduinoJson** (v7), **Adafruit AHTX0**, **Adafruit BMP280 Library**, **BH1750**.
-2. Trong `smart_garden/`, sao chép `secrets.example.h` thành `secrets.h` rồi điền Wi-Fi và `MQTT_HOST` (IP Wi-Fi của laptop chạy backend, cùng mạng với board). File `secrets.h` đã được gitignore, **không commit mật khẩu Wi-Fi**.
+2. Trong `smart_garden/`, sao chép `secrets.example.h` thành `secrets.h` rồi điền Wi-Fi (2,4 GHz, có Internet) và thông tin broker ở mục 0. File `secrets.h` đã được gitignore, **không commit mật khẩu**.
 3. Kiểm tra `smart_garden/config.h`: `DEVICE_ID` trùng backend.
 4. Nạp, mở Serial Monitor 115200 để xem số đo và trạng thái.
 

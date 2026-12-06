@@ -28,7 +28,12 @@ services:
         condition: service_started
     environment:
       DATABASE_URL: postgresql://smartgarden:smartgarden@db:5432/smartgarden
-      MQTT_HOST: mqtt
+      # Mặc định dùng Mosquitto trong compose. Dùng broker cloud: đặt các biến này trong .env
+      MQTT_HOST: ${MQTT_HOST:-mqtt}
+      MQTT_PORT: ${MQTT_PORT:-1883}
+      MQTT_TLS: ${MQTT_TLS:-false}
+      MQTT_USERNAME: ${MQTT_USERNAME:-}
+      MQTT_PASSWORD: ${MQTT_PASSWORD:-}
       DEVICE_ID: ${DEVICE_ID:-SG-014}
       ADMIN_USERNAME: ${ADMIN_USERNAME:-nhom14}
       ADMIN_PASSWORD: ${ADMIN_PASSWORD:-vuon14}

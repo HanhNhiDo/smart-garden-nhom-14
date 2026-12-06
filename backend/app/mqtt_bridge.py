@@ -3,6 +3,7 @@ import asyncio
 import json
 import logging
 import secrets
+import ssl
 
 import aiomqtt
 
@@ -28,10 +29,11 @@ class Bridge:
                     hostname=config.MQTT_HOST, port=config.MQTT_PORT,
                     username=config.MQTT_USERNAME, password=config.MQTT_PASSWORD,
                     identifier=f"sg-backend-{secrets.token_hex(3)}", keepalive=30,
+                    tls_context=ssl.create_default_context() if config.MQTT_TLS else None,
                 ) as client:
                     self.client = client
                     await client.subscribe(self.prefix + "#", qos=1)
-                    log.info("Đã kết nối MQTT %s:%s", config.MQTT_HOST, config.MQTT_PORT)
+                    log.info("Đã kết nối MQTT %s:%s%s", config.MQTT_HOST, config.MQTT_PORT, " (TLS)" if config.MQTT_TLS else "")
                     async for msg in client.messages:
                         sub = msg.topic.value[len(self.prefix):]
                         try:
