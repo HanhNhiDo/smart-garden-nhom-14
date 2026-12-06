@@ -6,6 +6,21 @@
 
 Repo này chứa **frontend React + TypeScript**. Các màn hình đăng nhập, tổng quan, lịch sử, cảnh báo và cài đặt đã chạy được bằng dữ liệu mô phỏng. Để điều khiển bơm thật, nhóm cần hoàn thiện firmware trên ESP32-C3 và backend. Nên nối thử **một vùng từ đầu đến cuối** trước khi lắp và kiểm tra đủ ba vùng.
 
+## Cấu trúc repo
+
+Frontend nằm ở thư mục gốc (Vercel build từ đây). Backend, firmware và công cụ nằm trong các thư mục riêng.
+
+| Đường dẫn | Nội dung | Hướng dẫn |
+|---|---|---|
+| `src/`, `index.html`, `package.json`… | Frontend React + TypeScript | README này |
+| `backend/` | API Python FastAPI + PostgreSQL + cầu nối MQTT | [backend/README.md](./backend/README.md) |
+| `firmware/smart_garden/` | Firmware ESP32 (Arduino) | [firmware/README.md](./firmware/README.md) |
+| `tools/` | Thiết bị giả lập và kiểm tra API tự động | [backend/README.md](./backend/README.md#3-thử-khi-chưa-có-board) |
+| `mosquitto/`, `docker-compose.yml` | MQTT broker và chạy toàn bộ backend bằng Docker | [backend/README.md](./backend/README.md) |
+| `API_CONTRACT.md` | Hợp đồng API web ↔ backend | |
+| `PROTOCOL.md` | Giao thức MQTT ESP32 ↔ backend | |
+| `docs/` | Tổng quan dự án, tiến độ, sơ đồ nối dây | |
+
 ## Mở giao diện để thử
 
 Cài Node.js 22 và npm. Từ thư mục gốc của repo, chạy lần lượt:
