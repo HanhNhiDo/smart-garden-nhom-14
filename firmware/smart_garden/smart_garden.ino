@@ -175,7 +175,7 @@ bool validCfg(int threshold, const char *mode, int pulse, int soak, int maxP) {
 void loadConfig() {
   prefs.begin("sg", true);
   for (int z = 0; z < 3; z++) {
-    ZoneCfg def = {35, false, 3, 60, 3};  // mặc định: thủ công, an toàn
+    ZoneCfg def = {PRESET_THRESHOLD[z], PRESET_AUTO[z], PRESET_PULSE_S[z], PRESET_SOAK_S[z], PRESET_MAX_PULSES[z]};
     String key = "z" + String(z + 1);
     if (prefs.getBytesLength(key.c_str()) == sizeof(ZoneCfg)) {
       prefs.getBytes(key.c_str(), &cfg[z], sizeof(ZoneCfg));
