@@ -1,0 +1,14 @@
+node_modules/
+dist/
+.npm-cache/
+test-results/
+playwright-report/
+.env.local
+.playwright/
+*.tsbuildinfo
+qa/
+*.docx
+.vercel/
+.env
+.env.*
+!.env.example

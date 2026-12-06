@@ -1,0 +1,8 @@
+.npm-cache/
+.playwright/
+node_modules/
+qa/
+dist/
+*.docx
+*.tsbuildinfo
+.env.local
