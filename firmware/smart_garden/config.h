@@ -28,3 +28,13 @@ static const int SOIL_WET_RAW[3] = {1450, 1450, 1450};
 // Dưới EMPTY -> báo cạn, khóa bơm. Trên OK -> báo đủ nước. Ở giữa giữ trạng thái cũ.
 #define WATER_EMPTY_RAW 300
 #define WATER_OK_RAW    450
+
+// ----- Cấu hình tưới đặt sẵn cho từng vùng (dùng khi board chưa lưu cấu hình nào) -----
+// Sau khi chỉnh trên web, board lưu cấu hình mới vào flash (NVS) và dùng giá trị đó thay cho giá trị dưới đây.
+// Muốn quay về giá trị đặt sẵn: Arduino IDE -> Tools -> Erase All Flash Before Sketch Upload: Enabled, rồi nạp lại.
+// Ngưỡng theo thang 0–100 (sau hiệu chuẩn): vùng 1 húng quế (ưa ẩm), vùng 2 trầu bà (trung bình), vùng 3 lưỡi hổ (chịu hạn).
+static const uint8_t  PRESET_THRESHOLD[3] = {45, 35, 20};
+static const bool     PRESET_AUTO[3]      = {true, true, true};   // true = tự tưới theo ngưỡng
+static const uint8_t  PRESET_PULSE_S[3]   = {3, 3, 3};            // 1..3 giây mỗi lần bật bơm
+static const uint16_t PRESET_SOAK_S[3]    = {120, 120, 120};      // 60..600 giây chờ nước ngấm
+static const uint8_t  PRESET_MAX_PULSES[3]= {3, 3, 3};            // 1..3 lần mỗi lượt
