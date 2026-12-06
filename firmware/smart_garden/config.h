@@ -1,0 +1,30 @@
+// ===== Cấu hình riêng của từng nhóm: sửa file này trước khi nạp =====
+#pragma once
+
+// Wi-Fi và tài khoản MQTT nằm trong secrets.h (không đưa lên Git).
+// Lần đầu: sao chép secrets.example.h thành secrets.h rồi điền.
+#include "secrets.h"
+
+// MQTT broker: địa chỉ IP LAN của máy chạy backend + Mosquitto (xem ipconfig / ifconfig)
+#define MQTT_HOST     "192.168.1.10"
+#define MQTT_PORT     1883
+
+// Phải trùng DEVICE_ID trong backend/.env
+#define DEVICE_ID     "SG-014"
+
+// Chu kỳ gửi số đo lên backend (giây). README của FE đề xuất ~300; demo nên để 60.
+#define TELEMETRY_SEC 60
+
+// ----- Hiệu chuẩn cảm biến độ ẩm đất (số thô ADC 0..4095) -----
+// DRY: cảm biến để ngoài không khí (đã đo: ~3380 / 3280 / 3360)
+// WET: nhúng vào cốc nước tới vạch giới hạn -> đo rồi điền vào
+static const int SOIL_DRY_RAW[3] = {3380, 3280, 3360};
+static const int SOIL_WET_RAW[3] = {1450, 1450, 1450};
+// Ngoài khoảng này coi là cảm biến lỗi / rời dây
+#define SOIL_RAW_MIN_VALID 300
+#define SOIL_RAW_MAX_VALID 3900
+
+// ----- Hiệu chuẩn cảm biến mực nước S + − (số thô, càng ngập càng lớn) -----
+// Dưới EMPTY -> báo cạn, khóa bơm. Trên OK -> báo đủ nước. Ở giữa giữ trạng thái cũ.
+#define WATER_EMPTY_RAW 300
+#define WATER_OK_RAW    450
