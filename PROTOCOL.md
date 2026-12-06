@@ -94,3 +94,6 @@ Giới hạn: `threshold` 0–100, `pulseSeconds` 1–3, `soakSeconds` 60–600,
 4. Mỗi lần bật bơm tối đa `pulseSeconds` (≤ 3 giây), đếm bằng đồng hồ trên board nên vẫn tắt đúng hạn khi mất Wi-Fi.
 5. Chỉ một bơm chạy tại một thời điểm.
 6. Tự tưới (chế độ auto) chạy tại board, không cần mạng.
+7. **ARM/khóa chỉ bằng công tắc trên thiết bị.** Không có lệnh MQTT hay API web nào để ARM hoặc khóa;
+   `armed` chỉ đi một chiều thiết bị → backend → web để hiển thị. Khi khóa, board không tự tưới và từ chối
+   lệnh tưới từ web (lệnh dừng vẫn luôn được thực hiện). Không thêm nút ARM trên web.
