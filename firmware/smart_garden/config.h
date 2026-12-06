@@ -1,12 +1,11 @@
 // ===== Cấu hình riêng của từng nhóm: sửa file này trước khi nạp =====
 #pragma once
 
-// Wi-Fi và tài khoản MQTT nằm trong secrets.h (không đưa lên Git).
+// Wi-Fi, IP broker và tài khoản MQTT nằm trong secrets.h (không đưa lên Git).
 // Lần đầu: sao chép secrets.example.h thành secrets.h rồi điền.
 #include "secrets.h"
 
-// MQTT broker: địa chỉ IP LAN của máy chạy backend + Mosquitto (xem ipconfig / ifconfig)
-#define MQTT_HOST     "192.168.1.10"
+// MQTT_HOST (IP của máy chạy backend) nằm trong secrets.h vì mỗi máy, mỗi mạng một khác.
 #define MQTT_PORT     1883
 
 // Phải trùng DEVICE_ID trong backend/.env

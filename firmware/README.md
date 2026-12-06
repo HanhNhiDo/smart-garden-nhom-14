@@ -5,8 +5,8 @@ Firmware tự tưới theo ngưỡng, nhận lệnh từ web qua MQTT và giữ 
 ## 1. Nạp firmware
 
 1. Arduino IDE → Board **ESP32 Dev Module**. Library Manager cài: **PubSubClient**, **ArduinoJson** (v7), **Adafruit AHTX0**, **Adafruit BMP280 Library**, **BH1750**.
-2. Trong `smart_garden/`, sao chép `secrets.example.h` thành `secrets.h` rồi điền Wi-Fi (và tài khoản MQTT nếu có). File `secrets.h` đã được gitignore, **không commit mật khẩu Wi-Fi**.
-3. Sửa `smart_garden/config.h`: `MQTT_HOST` = IP LAN máy chạy backend, `DEVICE_ID` trùng backend.
+2. Trong `smart_garden/`, sao chép `secrets.example.h` thành `secrets.h` rồi điền Wi-Fi và `MQTT_HOST` (IP Wi-Fi của laptop chạy backend, cùng mạng với board). File `secrets.h` đã được gitignore, **không commit mật khẩu Wi-Fi**.
+3. Kiểm tra `smart_garden/config.h`: `DEVICE_ID` trùng backend.
 4. Nạp, mở Serial Monitor 115200 để xem số đo và trạng thái.
 
 ### Nối thêm công tắc ARM
