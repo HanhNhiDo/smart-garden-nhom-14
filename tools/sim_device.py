@@ -219,4 +219,11 @@ if __name__ == "__main__":
     p.add_argument("--dry-rate", type=float, default=0.05, help="độ ẩm giảm mỗi giây")
     p.add_argument("--arm", action="store_true", help="tự ARM khi khởi động")
     p.add_argument("--no-console", action="store_true")
-    asyncio.run(Sim(p.parse_args()).run())
+    main = Sim(p.parse_args()).run()
+    if sys.platform != "win32":
+        asyncio.run(main)
+    elif sys.version_info >= (3, 12):  # aiomqtt cần SelectorEventLoop, Windows mặc định dùng Proactor
+        asyncio.run(main, loop_factory=asyncio.SelectorEventLoop)
+    else:
+        asyncio.set_event_loop_policy(asyncio.WindowsSelectorEventLoopPolicy())
+        asyncio.run(main)

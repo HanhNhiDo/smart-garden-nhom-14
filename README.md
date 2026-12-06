@@ -19,7 +19,7 @@ Frontend nằm ở thư mục gốc (Vercel build từ đây). Backend, firmware
 | `mosquitto/`, `docker-compose.yml` | MQTT broker và chạy toàn bộ backend bằng Docker | [backend/README.md](./backend/README.md) |
 | `API_CONTRACT.md` | Hợp đồng API web ↔ backend | |
 | `PROTOCOL.md` | Giao thức MQTT ESP32 ↔ backend | |
-| `docs/` | Tổng quan dự án, tiến độ, sơ đồ nối dây | |
+| `docs/` | Tổng quan dự án, tiến độ, sơ đồ nối dây | [docs/huong-dan-e2e.md](./docs/huong-dan-e2e.md): hướng dẫn chạy từ đầu đến cuối |
 
 ## Mở giao diện để thử
 

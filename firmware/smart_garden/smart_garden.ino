@@ -89,7 +89,7 @@ BH1750 lightMeter;
 bool ahtOk = false, bmpOk = false, bhOk = false;
 
 String topicBase = String("sg/") + DEVICE_ID + "/";
-unsigned long lastSoilMs = 0, lastWaterMs = 0, lastEnvMs = 0, lastTelemetryMs = 0, lastMqttTryMs = 0;
+unsigned long lastSoilMs = 0, lastWaterMs = 0, lastEnvMs = 0, lastTelemetryMs = 0, lastMqttTryMs = 0, lastPrintMs = 0;
 bool stateDirty = true;
 
 // ============================================================ tiện ích
@@ -290,9 +290,14 @@ void sendTelemetry() {
   w["raw"] = waterRaw;
   w["ok"] = waterOk;
   publishJson("telemetry", doc);
-  Serial.printf("[telemetry] dat %d/%d/%d  nuoc %d(%s)  T=%.1f H=%.1f lux=%.0f  %s\n",
-                zs[0].moisture, zs[1].moisture, zs[2].moisture, waterRaw, waterOk ? "ok" : "CAN",
-                envT, envH, envLux, armed ? "ARMED" : "khoa");
+}
+
+// In số đo ra Serial mỗi 5 giây, kể cả khi chưa có Wi-Fi/MQTT (dùng để hiệu chuẩn)
+void printStatus() {
+  Serial.printf("[do] dat %d/%d/%d (tho %d/%d/%d)  nuoc %d(%s)  T=%.1f H=%.1f lux=%.0f  %s  wifi:%s mqtt:%s\n",
+                zs[0].moisture, zs[1].moisture, zs[2].moisture, zs[0].raw, zs[1].raw, zs[2].raw,
+                waterRaw, waterOk ? "ok" : "CAN", envT, envH, envLux, armed ? "ARMED" : "khoa",
+                WiFi.status() == WL_CONNECTED ? "ok" : "--", mqtt.connected() ? "ok" : "--");
 }
 
 // ============================================================ bơm
@@ -535,6 +540,7 @@ void loop() {
   if (now - lastWaterMs >= WATER_READ_MS) { lastWaterMs = now; readWater(); }
   if (now - lastSoilMs >= SOIL_READ_MS && runningZone < 0) { lastSoilMs = now; readSoil(); }
   if (now - lastEnvMs >= ENV_READ_MS) { lastEnvMs = now; readEnv(); }
+  if (now - lastPrintMs >= 5000) { lastPrintMs = now; printStatus(); }
 
   // 3. Tự tưới tại board
   autoWater();
