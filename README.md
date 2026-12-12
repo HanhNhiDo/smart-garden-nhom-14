@@ -40,7 +40,7 @@ Mở địa chỉ Vite in ra, thường là [localhost:5173](http://localhost:51
 2. **Gửi số đo và trạng thái.** Mỗi bản tin cần có mã thiết bị, mã vùng và thời điểm đo. Chu kỳ báo cáo số đo dự kiến khoảng 5 phút. Gửi thay đổi trạng thái bơm, phao và khóa tưới ngay để web kịp cập nhật. Độ ẩm đất và ánh sáng dùng thang tương đối 0–100. Khi cảm biến đất lỗi, báo giá trị thiếu để backend trả `null`.
 3. **Áp dụng cấu hình theo vùng.** Ở chế độ tự động, so độ ẩm với ngưỡng của chính vùng đó. Bản mẫu dùng thời gian bật bơm 1–3 giây, chờ nước ngấm 60–600 giây và tối đa 1–3 lần bật mỗi lượt. Báo lại cấu hình đã áp dụng để backend trả kết quả cho web.
 4. **Thực hiện lệnh và phản hồi.** Nhận mã lệnh, vùng, thao tác tưới hoặc dừng và hạn thực hiện. Ưu tiên lệnh dừng. Với lệnh tưới, kiểm tra điều kiện tại thiết bị, chạy tối đa một bơm rồi báo lúc bắt đầu, lúc dừng hoặc lý do từ chối.
-5. **Kiểm tra khi có sự cố.** Khi khởi động, cả ba bơm phải tắt và chờ nhấn nút ARM trên thiết bị. Phao báo cạn hoặc đứt dây phải làm bơm dừng và khóa tưới. Khi mất Wi-Fi, bộ đếm trên board vẫn phải dừng bơm đúng hạn. Sau khi cấp điện lại, bỏ lệnh cũ.
+5. **Kiểm tra khi có sự cố.** Khi khởi động, cả ba bơm phải tắt và chờ gạt công tắc ARM trên thiết bị tắt rồi bật lại. Phao báo cạn hoặc đứt dây phải làm bơm dừng và khóa tưới. Khi mất Wi-Fi, bộ đếm trên board vẫn phải dừng bơm đúng hạn. Sau khi cấp điện lại, bỏ lệnh cũ.
 
 **Bàn giao cho bạn làm backend:** bảng ánh xạ vùng với cảm biến và bơm, một bản tin số đo thật, một cặp lệnh–phản hồi thành công và một ví dụ lệnh bị từ chối. Hai bên cần chốt giao thức ESP32 ↔ backend, địa chỉ kết nối và định dạng bản tin. API dưới đây dành cho kết nối **web ↔ backend**.
 

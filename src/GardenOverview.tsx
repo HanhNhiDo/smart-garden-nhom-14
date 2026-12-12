@@ -5,8 +5,8 @@ const number = new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 1 });
 
 function pumpStatus(garden: Garden, connected: boolean) {
   if (!connected) return { icon: WifiOff, title: 'Mất kết nối', detail: 'Kiểm tra nguồn điện và Wi-Fi của thiết bị.', tone: 'offline' };
-  if (!garden.device.waterOk) return { icon: Waves, title: 'Bình cạn nước', detail: 'Thêm nước rồi nhấn nút ARM trên thiết bị.', tone: 'locked' };
-  if (!garden.device.armed) return { icon: LockKeyhole, title: 'Tưới đang khóa', detail: 'Bình đủ nước. Nhấn nút ARM để cho phép tưới.', tone: 'locked' };
+  if (!garden.device.waterOk) return { icon: Waves, title: 'Bình cạn nước', detail: 'Thêm nước rồi gạt công tắc ARM tắt rồi bật lại.', tone: 'locked' };
+  if (!garden.device.armed) return { icon: LockKeyhole, title: 'Tưới đang khóa', detail: 'Bình đủ nước. Gạt công tắc ARM tắt rồi bật lại để cho phép tưới.', tone: 'locked' };
   const running = garden.zones.find(zone => zone.pump === 'running');
   if (running) return { icon: Droplet, title: `Đang tưới vùng ${running.id}`, detail: running.name, tone: 'ready' };
   return { icon: Power, title: 'Sẵn sàng tưới', detail: 'Bình đủ nước', tone: 'ready' };
