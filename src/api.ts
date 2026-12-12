@@ -12,8 +12,8 @@ export const isMock = (import.meta.env.VITE_DATA_MODE || 'mock') === 'mock';
 export { formatTime } from './time';
 export function blockedReason(g: Garden, zoneId: number): string | null {
   if (!g.device.online || Date.now() - Date.parse(g.device.lastSeen) > 10 * 60_000) return 'Thiết bị mất kết nối hoặc dữ liệu đã cũ.';
-  if (!g.device.waterOk) return 'Bình đã cạn. Thêm nước rồi nhấn nút ARM trên thiết bị.';
-  if (!g.device.armed) return 'Chưa mở khóa tưới. Nhấn nút ARM trên thiết bị để cho phép tưới.';
+  if (!g.device.waterOk) return 'Bình đã cạn. Thêm nước rồi gạt công tắc ARM tắt rồi bật lại.';
+  if (!g.device.armed) return 'Chưa mở khóa tưới. Gạt công tắc ARM trên thiết bị tắt rồi bật lại để cho phép tưới.';
   const zone = g.zones.find(z => z.id === zoneId);
   if (!zone || zone.moisture === null) return 'Cảm biến vùng này chưa có dữ liệu hợp lệ.';
   if (g.zones.some(z => z.pump === 'running')) return 'Đang tưới vùng khác. Chờ tưới xong hoặc dừng trước khi tưới vùng này.';
@@ -87,9 +87,9 @@ export function createMockApi() {
       settle();
       if (g.device.online) g.device.lastSeen = ago(0);
       const messages: Partial<Record<Scenario, [string, string]>> = {
-        empty: ['Bình chứa đã cạn nước', 'Thêm nước vào bình, kiểm tra phao rồi nhấn nút ARM trên thiết bị.'],
+        empty: ['Bình chứa đã cạn nước', 'Thêm nước vào bình, kiểm tra cảm biến mực nước rồi gạt công tắc ARM tắt rồi bật lại.'],
         offline: ['Thiết bị mất kết nối', 'Số liệu đang hiển thị là lần nhận cuối. Kiểm tra Wi-Fi và nguồn thiết bị.'],
-        locked: ['Thiết bị chưa được mở khóa tưới', 'Nhấn nút ARM trên thiết bị để cho phép tưới.'],
+        locked: ['Thiết bị chưa được mở khóa tưới', 'Gạt công tắc ARM trên thiết bị tắt rồi bật lại để cho phép tưới.'],
         sensor: ['Cảm biến vùng 3 không hợp lệ', 'Kiểm tra dây và cảm biến trước khi tưới vùng 3.'],
       };
       const conditions = new Map<string, Pick<Garden['alerts'][number], 'title' | 'description' | 'severity'>>();
