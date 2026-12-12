@@ -12,9 +12,19 @@
 #ifndef MQTT_TLS
 #define MQTT_TLS      0
 #endif
+// Broker không cần tài khoản (công cộng, Mosquitto trên laptop) thì bỏ trống.
+#ifndef MQTT_USER
+#define MQTT_USER     ""
+#endif
+#ifndef MQTT_PASS
+#define MQTT_PASS     ""
+#endif
 
-// Phải trùng DEVICE_ID trong backend/.env
+// Mã thiết bị, cũng là tiền tố topic MQTT (sg/<DEVICE_ID>/...). Phải trùng DEVICE_ID của backend.
+// Dùng broker công cộng thì đặt DEVICE_ID ngẫu nhiên, khó đoán trong secrets.h.
+#ifndef DEVICE_ID
 #define DEVICE_ID     "SG-014"
+#endif
 
 // Chu kỳ gửi số đo lên backend (giây). README của FE đề xuất ~300; demo nên để 60.
 #define TELEMETRY_SEC 60

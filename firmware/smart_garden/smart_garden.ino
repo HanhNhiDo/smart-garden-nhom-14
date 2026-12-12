@@ -523,7 +523,7 @@ void setup() {
 
   Wire.begin(21, 22);
   ahtOk = aht.begin(&Wire);
-  bmpOk = bmp.begin(0x77);
+  bmpOk = bmp.begin(0x77) || bmp.begin(0x76);  // module ghép AHT20+BMP280: 0x77, GY-BMP280 rời: 0x76
   bhOk = lightMeter.begin(BH1750::CONTINUOUS_HIGH_RES_MODE, 0x23, &Wire);
   Serial.printf("[cam bien] AHT20 %s, BMP280 %s, BH1750 %s\n", ahtOk ? "OK" : "LOI", bmpOk ? "OK" : "LOI", bhOk ? "OK" : "LOI");
 
