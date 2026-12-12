@@ -58,19 +58,27 @@ async def touch_device() -> None:
     await db.execute("UPDATE device SET last_seen = now(), online = true WHERE id = %s", (config.DEVICE_ID,))
 
 
-async def handle_message(subtopic: str, payload: bytes) -> None:
-    """subtopic là phần sau `sg/<deviceId>/`."""
+async def handle_message(subtopic: str, payload: bytes, retained: bool = False) -> None:
+    """subtopic là phần sau `sg/<deviceId>/`.
+
+    retained = bản tin cũ broker giữ lại và giao khi backend vừa kết nối (online, state). Nó không
+    chứng tỏ thiết bị đang sống, nên không được làm mới last_seen hay trạng thái bơm.
+    """
     if subtopic in ("cmd", "config/set"):
         return  # bản tin do chính backend gửi đi
     text = payload.decode("utf-8", errors="replace").strip()
     if subtopic == "online":
         if text == "1":
+            if retained:
+                return  # chờ telemetry/state mới để biết thiết bị còn sống
             await touch_device()
             await add_activity(None, "Thiết bị đã kết nối", "info")
         else:
+            dev = await device_row()
             await db.execute("UPDATE device SET online = false WHERE id = %s", (config.DEVICE_ID,))
             await db.execute("UPDATE zones SET pump = 'idle'")
-            await add_activity(None, "Thiết bị mất kết nối", "failed")
+            if dev["online"]:
+                await add_activity(None, "Thiết bị mất kết nối", "failed")
         await evaluate_alerts()
         return
     try:
@@ -80,11 +88,12 @@ async def handle_message(subtopic: str, payload: bytes) -> None:
         return
     if not isinstance(data, dict):
         return
-    await touch_device()
+    if not retained:
+        await touch_device()
     if subtopic == "telemetry":
         await on_telemetry(data)
     elif subtopic == "state":
-        await on_state(data)
+        await on_state(data, retained)
     elif subtopic == "cmd/ack":
         await on_cmd_ack(data)
     elif subtopic == "config/ack":
@@ -122,7 +131,7 @@ async def on_telemetry(data: dict) -> None:
             "ON CONFLICT DO NOTHING", (ts, z["id"], m, t, h, light))
 
 
-async def on_state(data: dict) -> None:
+async def on_state(data: dict, retained: bool = False) -> None:
     sets, params = [], []
     if isinstance(data.get("armed"), bool):
         sets.append("armed=%s"); params.append(data["armed"])
@@ -132,7 +141,8 @@ async def on_state(data: dict) -> None:
         sets.append("fw=%s"); params.append(str(data["fw"])[:40])
     if sets:
         await db.execute(f"UPDATE device SET {', '.join(sets)} WHERE id=%s", (*params, config.DEVICE_ID))
-    for p in data.get("pumps") or []:
+    # state cũ (retained) có thể ghi lúc bơm đang chạy rồi thiết bị mất điện: không tin trạng thái bơm trong đó.
+    for p in ([] if retained else data.get("pumps") or []):
         if isinstance(p, dict) and p.get("id") in ZONE_IDS and isinstance(p.get("running"), bool):
             await db.execute("UPDATE zones SET pump=%s WHERE id=%s", ("running" if p["running"] else "idle", p["id"]))
     for c in data.get("config") or []:

@@ -9,7 +9,8 @@ import aiomqtt
 
 from . import config, garden
 
-log = logging.getLogger("mqtt")
+# Không đặt tên "mqtt": aiomqtt dùng logger "mqtt" và tự hạ nó xuống WARNING, làm mất log INFO của bridge.
+log = logging.getLogger("sg.mqtt")
 
 
 class Bridge:
@@ -37,7 +38,7 @@ class Bridge:
                     async for msg in client.messages:
                         sub = msg.topic.value[len(self.prefix):]
                         try:
-                            await garden.handle_message(sub, bytes(msg.payload or b""))
+                            await garden.handle_message(sub, bytes(msg.payload or b""), retained=bool(msg.retain))
                         except Exception:  # một bản tin lỗi không được làm sập vòng nhận
                             log.exception("Lỗi xử lý bản tin %s", msg.topic.value)
             except aiomqtt.MqttError as e:
