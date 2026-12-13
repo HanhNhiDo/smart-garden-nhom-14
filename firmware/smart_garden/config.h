@@ -30,9 +30,10 @@
 #define TELEMETRY_SEC 60
 
 // ----- Hiệu chuẩn cảm biến độ ẩm đất (số thô ADC 0..4095) -----
-// DRY: cảm biến để ngoài không khí (đã đo: ~3380 / 3280 / 3360)
-// WET: nhúng vào cốc nước tới vạch giới hạn -> đo rồi điền vào
-static const int SOIL_DRY_RAW[3] = {3380, 3280, 3360};
+// DRY: cảm biến để ngoài không khí (đo 13/12/2026: 3353–3380 / 3280–3295 / 3328–3343)
+// WET: số ƯỚC LƯỢNG cho Capacitive Soil v1.2 cấp 3,3V (thường 1300–1600 khi nhúng nước tới vạch).
+//      Nên đo lại: nhúng tới vạch giới hạn trên thân, đọc cột "tho" trên Serial, điền vào đây.
+static const int SOIL_DRY_RAW[3] = {3370, 3290, 3340};
 static const int SOIL_WET_RAW[3] = {1450, 1450, 1450};
 // Ngoài khoảng này coi là cảm biến lỗi / rời dây
 #define SOIL_RAW_MIN_VALID 300
