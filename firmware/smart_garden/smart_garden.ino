@@ -4,8 +4,10 @@
  * - Đọc 3 cảm biến đất, mực nước, AHT20 + BMP280, BH1750
  * - Tự tưới theo ngưỡng riêng từng vùng: xung tưới -> chờ ngấm -> đo lại (tối đa maxPulses lần/lượt)
  * - Nhận lệnh tưới / dừng và cấu hình từ backend qua MQTT (xem PROTOCOL.md)
- * - An toàn: khởi động ở trạng thái khóa, ARM bằng công tắc, cạn nước là dừng + khóa,
- *   mỗi lần bật bơm tối đa vài giây (đếm trên board), chỉ 1 bơm chạy
+ * - Công tắc AUTO (GPIO23): BẬT = cho phép tự tưới, TẮT = không tự tưới (lệnh tưới tay vẫn chạy).
+ *   Trạng thái lấy đúng vị trí công tắc, kể cả lúc khởi động.
+ * - An toàn: cạn nước là dừng mọi bơm và từ chối mọi lần bơm, mỗi lần bật bơm tối đa vài giây
+ *   (đếm trên board), chỉ 1 bơm chạy, lệnh cũ không chạy lại sau khi khởi động
  *
  * Thư viện (Library Manager): PubSubClient (Nick O'Leary), ArduinoJson (Benoit Blanchon, v7),
  *   Adafruit AHTX0, Adafruit BMP280 Library, BH1750 (Christopher Laws)
@@ -26,7 +28,7 @@
 #include "config.h"
 #include "ca_cert.h"
 
-#define FW_VERSION "1.0.0"
+#define FW_VERSION "1.1.0"  // 1.1.0: công tắc GPIO23 thành công tắc AUTO
 
 // ---------------- Chân ----------------
 const int SOIL_PINS[3]   = {34, 35, 32};
@@ -35,7 +37,7 @@ const int WATER_PWR_PIN  = 19;
 const int RELAY_PINS[3]  = {25, 26, 27};
 // Mức điện áp làm relay ĐÓNG (bơm chạy): 2 kênh kích thấp, 1 kênh (GPIO27) kích cao
 const int RELAY_ON_LEVEL[3] = {LOW, LOW, HIGH};
-// Công tắc ARM: một đầu vào GPIO23, đầu kia vào GND. Gạt BẬT = chân xuống LOW.
+// Công tắc AUTO (tên cũ: ARM): một đầu vào GPIO23, đầu kia vào GND. Gạt BẬT = chân xuống LOW = cho phép tự tưới.
 const int ARM_PIN = 23;
 
 // ---------------- Thời gian ----------------
@@ -70,14 +72,14 @@ unsigned long pumpStartMs = 0, pumpDurMs = 0;
 bool pumpIsAuto = false;
 String pumpCmdId = "";
 
-bool armed = false;
+bool armed = false;   // = công tắc AUTO đang BẬT: cho phép tự tưới. Gửi lên backend trong state.armed
 bool waterOk = true;
 int waterRaw = 0;
 int waterLowCount = 0, waterOkCount = 0;
 
 float envT = NAN, envH = NAN, envP = NAN, envLux = NAN;
 
-// ARM switch
+// Công tắc AUTO (chống dội)
 int armStable = HIGH, armLastRead = HIGH;
 unsigned long armChangedAt = 0;
 
@@ -239,12 +241,11 @@ void readWater() {
   if (waterOk && waterLowCount >= 3) {
     waterOk = false;
     if (runningZone >= 0) stopPump("Bình cạn nước", true);
-    if (armed) armed = false;
-    sendEvent(0, "failed", "Bình cạn nước: đã dừng bơm và khóa tưới");
+    sendEvent(0, "failed", "Bình cạn nước: đã dừng bơm, chặn mọi lần tưới");
     stateDirty = true;
   } else if (!waterOk && waterOkCount >= 3) {
     waterOk = true;
-    sendEvent(0, "info", "Bình đã đủ nước. Gạt công tắc ARM tắt rồi bật để mở khóa");
+    sendEvent(0, "info", "Bình đã đủ nước: tưới lại được");
     stateDirty = true;
   }
 }
@@ -302,7 +303,7 @@ void sendTelemetry() {
 void printStatus() {
   Serial.printf("[do] dat %d/%d/%d (tho %d/%d/%d)  nuoc %d(%s)  T=%.1f H=%.1f lux=%.0f  %s  wifi:%s gio:%s mqtt:%s\n",
                 zs[0].moisture, zs[1].moisture, zs[2].moisture, zs[0].raw, zs[1].raw, zs[2].raw,
-                waterRaw, waterOk ? "ok" : "CAN", envT, envH, envLux, armed ? "ARMED" : "khoa",
+                waterRaw, waterOk ? "ok" : "CAN", envT, envH, envLux, armed ? "AUTO:bat" : "AUTO:tat",
                 WiFi.status() == WL_CONNECTED ? "ok" : "--", timeSynced() ? "ok" : "--",
                 mqtt.connected() ? "ok" : "--");
 }
@@ -322,7 +323,7 @@ void startPump(int z, int seconds, const String &cmdId, bool isAuto) {
   sendCmdAck(cmdId, "running");
 }
 
-// aborted = bị ngắt vì mất điều kiện an toàn (cạn nước, khóa) chứ không phải hết giờ / bị dừng
+// aborted = bị ngắt vì mất điều kiện (cạn nước, tắt công tắc AUTO) chứ không phải hết giờ / bị dừng
 void stopPump(const char *why, bool aborted) {
   if (runningZone < 0) return;
   int z = runningZone;
@@ -349,7 +350,8 @@ void stopPump(const char *why, bool aborted) {
 
 void pumpWatchdog() {
   if (runningZone < 0) return;
-  if (!armed || !waterOk) { stopPump(!waterOk ? "Bình cạn nước" : "Thiết bị bị khóa", true); return; }
+  if (!waterOk) { stopPump("Bình cạn nước", true); return; }
+  if (pumpIsAuto && !armed) { stopPump("công tắc AUTO tắt", true); return; }  // lệnh tưới tay không bị công tắc ngắt
   if (millis() - pumpStartMs >= pumpDurMs) stopPump("hết thời gian xung", false);
 }
 
@@ -377,24 +379,21 @@ void autoWater() {
   }
 }
 
-// ============================================================ ARM switch
+// ============================================================ công tắc AUTO
 
+// Trạng thái tự tưới luôn bằng vị trí thật của công tắc (đã chống dội).
 void checkArmSwitch() {
   int r = digitalRead(ARM_PIN);
   if (r != armLastRead) { armLastRead = r; armChangedAt = millis(); }
   if (millis() - armChangedAt < ARM_DEBOUNCE_MS || r == armStable) return;
   armStable = r;
-  if (r == LOW) {  // vừa gạt sang BẬT
-    if (!waterOk) {
-      sendEvent(0, "failed", "Chưa mở khóa được: bình đang cạn nước");
-    } else if (!armed) {
-      armed = true;
-      for (int z = 0; z < 3; z++) zs[z].roundPulses = 0;
-      sendEvent(0, "info", "Đã mở khóa tưới (ARM)");
-    }
-  } else {         // gạt về TẮT
-    if (runningZone >= 0) stopPump("công tắc ARM tắt", true);
-    if (armed) { armed = false; sendEvent(0, "info", "Đã khóa tưới bằng công tắc ARM"); }
+  armed = (r == LOW);
+  if (armed) {     // vừa gạt sang BẬT
+    for (int z = 0; z < 3; z++) zs[z].roundPulses = 0;
+    sendEvent(0, "info", "Công tắc BẬT: cho phép tự tưới");
+  } else {         // gạt về TẮT: dừng xung tự tưới đang chạy, lệnh tưới tay chạy tiếp
+    if (runningZone >= 0 && pumpIsAuto) stopPump("công tắc AUTO tắt", true);
+    sendEvent(0, "info", "Công tắc TẮT: không tự tưới, vẫn tưới tay được");
   }
   stateDirty = true;
 }
@@ -421,7 +420,7 @@ void handleCommand(JsonDocument &doc) {
   }
   if (timeSynced() && expiresAt > 0 && epochMs() > expiresAt) { sendCmdAck(id, "failed", "Lệnh đã hết hạn."); return; }
   if (!waterOk) { sendCmdAck(id, "failed", "Bình đã cạn nước."); return; }
-  if (!armed) { sendCmdAck(id, "failed", "Thiết bị chưa được mở khóa (ARM)."); return; }
+  // Không kiểm tra công tắc AUTO: tưới tay luôn được khi đủ nước.
   if (zs[z].moisture < 0) { sendCmdAck(id, "failed", "Cảm biến vùng này lỗi."); return; }
   if (runningZone >= 0) { sendCmdAck(id, "failed", "Đang có bơm khác chạy."); return; }
   startPump(z, cfg[z].pulseSeconds, id, false);
@@ -514,10 +513,10 @@ void setup() {
   analogReadResolution(12);
   analogSetAttenuation(ADC_11db);
 
-  // Công tắc đang ở BẬT lúc khởi động thì vẫn KHÓA: phải gạt tắt rồi bật lại
+  // Lấy đúng vị trí công tắc lúc khởi động
   armStable = armLastRead = digitalRead(ARM_PIN);
-  armed = false;
-  if (armStable == LOW) Serial.println("[arm] cong tac dang BAT: gat TAT roi BAT lai de mo khoa");
+  armed = (armStable == LOW);
+  Serial.println(armed ? "[auto] cong tac BAT: cho phep tu tuoi" : "[auto] cong tac TAT: khong tu tuoi");
 
   loadConfig();
 

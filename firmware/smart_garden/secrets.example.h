@@ -12,7 +12,7 @@
 
 // ----- MQTT broker: chỉ để MỘT cách không bị comment -----
 // Cách 1: broker công cộng, không cần tài khoản. Board chạy độc lập, chỉ cần Wi-Fi có Internet.
-//   Ai cũng xem và gửi được tin trên broker công cộng: gạt ARM về TẮT khi không có người trông.
+//   Ai cũng xem và gửi được tin trên broker công cộng: DEVICE_ID khó đoán; muốn chặn hẳn bơm thì tắt nguồn.
 //   Backend phải dùng cùng DEVICE_ID và broker.
 #define MQTT_HOST     "broker.hivemq.com"
 #define MQTT_PORT     1883
