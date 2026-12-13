@@ -198,9 +198,8 @@ async def post_command(request: Request, response: Response, _user: int = Depend
     zone = await db.fetchone("SELECT * FROM zones WHERE id=%s", (zone_id,))
     if action == "water":
         if not dev["water_ok"]:
-            raise ApiError(409, "Bình đã cạn. Thêm nước rồi gạt công tắc ARM để mở khóa.")
-        if not dev["armed"]:
-            raise ApiError(409, "Chưa mở khóa tưới. Gạt công tắc ARM trên thiết bị về tắt rồi bật lại.")
+            raise ApiError(409, "Bình đã cạn nước. Thêm nước vào bình rồi thử lại.")
+        # Công tắc AUTO (dev["armed"]) chỉ bật/tắt tự tưới, không chặn tưới tay.
         if zone["moisture"] is None:
             raise ApiError(409, "Cảm biến vùng này chưa có dữ liệu hợp lệ.")
         if await db.fetchone("SELECT 1 FROM zones WHERE pump='running'"):

@@ -10,10 +10,10 @@ Thời gian dùng **epoch milliseconds (UTC)**.
 |---|---|---|---|
 | `online` | 1 / retain | Khi kết nối: `"1"`. Last Will: `"0"` | Báo thiết bị online/offline |
 | `telemetry` | 0 | Mỗi `TELEMETRY_SEC` giây (mặc định 60) | Số đo |
-| `state` | 1 / retain | Khi kết nối và ngay khi ARM, nước, bơm hoặc cấu hình thay đổi | Trạng thái + cấu hình đang áp dụng |
+| `state` | 1 / retain | Khi kết nối và ngay khi công tắc AUTO, nước, bơm hoặc cấu hình thay đổi | Trạng thái + cấu hình đang áp dụng |
 | `cmd/ack` | 1 | Khi nhận, bắt đầu, xong hoặc từ chối lệnh | Phản hồi lệnh |
 | `config/ack` | 1 | Sau khi áp dụng (hoặc từ chối) cấu hình | Xác nhận cấu hình |
-| `event` | 1 | Sự kiện cho nhật ký: tưới xong, tự tưới, ARM, cạn nước… | Nhật ký |
+| `event` | 1 | Sự kiện cho nhật ký: tưới xong, tự tưới, công tắc AUTO, cạn nước… | Nhật ký |
 
 ### telemetry
 ```json
@@ -44,6 +44,7 @@ Thời gian dùng **epoch milliseconds (UTC)**.
   "fw": "1.0.0"
 }
 ```
+`armed` = công tắc AUTO đang **BẬT** (cho phép tự tưới). Tên trường giữ như cũ để web không phải đổi kiểu dữ liệu.
 
 ### cmd/ack
 ```json
@@ -63,7 +64,7 @@ Khi `ok` là `false` thì có thêm `message`.
 { "ts": 1765005600000, "zoneId": 1, "status": "success", "message": "Tự động tưới 3 giây (lần 1/3)" }
 ```
 `zoneId` là `null` cho sự kiện hệ thống. `status`: `success`, `failed`, `info`.
-Thiết bị **không** gửi `event` cho lệnh từ web (backend tự ghi nhật ký từ `cmd/ack`), chỉ gửi cho việc board tự làm: tự tưới, ARM, cạn/đủ nước.
+Thiết bị **không** gửi `event` cho lệnh từ web (backend tự ghi nhật ký từ `cmd/ack`), chỉ gửi cho việc board tự làm: tự tưới, gạt công tắc AUTO, cạn/đủ nước.
 
 ## Backend → thiết bị
 
@@ -76,7 +77,7 @@ Thiết bị **không** gửi `event` cho lệnh từ web (backend tự ghi nh�
 ```json
 { "id": "c0a8…", "zoneId": 1, "action": "water", "expiresAt": 1765005605000 }
 ```
-- `water`: chạy **một xung** dài `pulseSeconds` của vùng đó. Thiết bị kiểm tra ARM, nước, cảm biến và chỉ một bơm.
+- `water`: chạy **một xung** dài `pulseSeconds` của vùng đó. Thiết bị kiểm tra nước, cảm biến và chỉ một bơm. **Không** phụ thuộc công tắc AUTO.
 - `stop`: tắt bơm vùng đó ngay, huỷ lượt tự tưới đang chờ. Luôn được thực hiện.
 - Thiết bị bỏ qua lệnh có `expiresAt` đã qua (nếu đồng hồ đã đồng bộ NTP).
 
@@ -88,12 +89,14 @@ Giới hạn: `threshold` 0–100, `pulseSeconds` 1–3, `soakSeconds` 60–600,
 
 ## Quy tắc an toàn tại thiết bị
 
-1. Khởi động: cả 3 relay tắt, trạng thái **chưa ARM**. Lệnh cũ không chạy lại.
-2. ARM bằng công tắc gạt nối giữa **GPIO23** và **GND**: chỉ mở khoá khi công tắc **chuyển từ TẮT sang BẬT** (gạt về tắt rồi bật lại). Gạt về TẮT là khoá ngay và dừng bơm.
-3. Bình cạn: dừng mọi bơm, khoá tưới (bỏ ARM). Thêm nước rồi gạt công tắc tắt → bật để ARM lại.
+1. Khởi động: cả 3 relay tắt. Lệnh cũ không chạy lại.
+2. Công tắc **AUTO** nối giữa **GPIO23** và **GND** chỉ bật/tắt **tự tưới**. Trạng thái lấy đúng vị trí công tắc,
+   kể cả lúc khởi động (không cần gạt lại). Gạt về TẮT: dừng xung tự tưới đang chạy, board không tự tưới nữa.
+   Lệnh tưới tay từ web vẫn chạy dù công tắc TẮT.
+3. Bình cạn: dừng mọi bơm và từ chối mọi lần bơm (tay và tự động) để bơm chìm không chạy khô. Đủ nước lại là tưới được.
 4. Mỗi lần bật bơm tối đa `pulseSeconds` (≤ 3 giây), đếm bằng đồng hồ trên board nên vẫn tắt đúng hạn khi mất Wi-Fi.
 5. Chỉ một bơm chạy tại một thời điểm.
 6. Tự tưới (chế độ auto) chạy tại board, không cần mạng.
-7. **ARM/khóa chỉ bằng công tắc trên thiết bị.** Không có lệnh MQTT hay API web nào để ARM hoặc khóa;
-   `armed` chỉ đi một chiều thiết bị → backend → web để hiển thị. Khi khóa, board không tự tưới và từ chối
-   lệnh tưới từ web (lệnh dừng vẫn luôn được thực hiện). Không thêm nút ARM trên web.
+7. **Công tắc AUTO chỉ bật/tắt bằng tay trên thiết bị.** Không có lệnh MQTT hay API web để đổi nó;
+   `armed` chỉ đi một chiều thiết bị → backend → web để hiển thị. Lệnh dừng luôn được thực hiện.
+   Công tắc không còn là nút dừng khẩn cấp cho lệnh tay: muốn chặn hẳn bơm thì tắt nguồn (SW1).

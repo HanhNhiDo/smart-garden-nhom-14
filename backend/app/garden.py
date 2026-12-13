@@ -223,10 +223,8 @@ async def evaluate_alerts() -> None:
     else:
         if not dev["water_ok"]:
             conditions["empty"] = ("critical", "Bình chứa đã cạn nước",
-                                   "Thêm nước vào bình rồi gạt công tắc ARM về tắt và bật lại.")
-        elif not dev["armed"]:
-            conditions["locked"] = ("warning", "Thiết bị chưa được mở khóa tưới",
-                                    "Gạt công tắc ARM trên thiết bị về tắt rồi bật lại để cho phép tưới.")
+                                   "Bơm bị chặn để tránh chạy khô. Thêm nước vào bình là tưới lại được.")
+        # Công tắc AUTO tắt là trạng thái bình thường (chỉ tắt tự tưới), không phải cảnh báo.
         for z in zones:
             if z["moisture"] is None:
                 if z["moisture_raw"] is not None:

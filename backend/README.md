@@ -58,14 +58,14 @@ Từ thư mục gốc của repo:
 
 ```sh
 pip install -r tools/requirements.txt
-python tools/sim_device.py --arm          # thiết bị giả lập, tự ARM
+python tools/sim_device.py --arm          # thiết bị giả lập, công tắc AUTO BẬT
 python tools/e2e_check.py                 # chạy 24 bước kiểm tra API
 ```
 
-Trong lúc giả lập chạy có thể gõ: `dry 2` (vùng 2 khô), `empty` (bình cạn), `fill`, `arm`, `broken 3`, `fix 3`.
+Trong lúc giả lập chạy có thể gõ: `dry 2` (vùng 2 khô), `empty` (bình cạn), `fill`, `arm` / `disarm` (bật/tắt công tắc AUTO), `broken 3`, `fix 3`.
 
 ## 4. Kiểm tra trước buổi demo
 
 Xem bảng "Kiểm thử chung trước buổi demo" trong [README chính](../README.md). Các mục đã chạy được với thiết bị giả lập: đăng nhập, số đo, lịch sử, tưới/dừng từ web, một bơm tại một thời điểm, cấu hình theo vùng, cạn nước, mất kết nối, cảnh báo và lịch sử cảnh báo. Cần thử lại trên board thật.
 
-**Ghi chú cho nhóm frontend:** web đang ghi "Nhấn nút ARM trên thiết bị". Phần cứng dùng **công tắc ARM** (gạt tắt rồi bật), nên có thể sửa câu chữ trong `src/api.ts` cho khớp.
+**Công tắc AUTO:** công tắc trên thiết bị (`armed`) chỉ bật/tắt tự tưới. Backend không từ chối tưới tay khi công tắc tắt; chỉ từ chối khi mất kết nối, bình cạn, cảm biến lỗi hoặc đang có bơm khác chạy. Xem `PROTOCOL.md`.

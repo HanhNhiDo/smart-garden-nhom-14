@@ -1,7 +1,7 @@
 """Thiết bị giả lập: nói đúng giao thức MQTT của ESP32 để thử backend + web khi chưa cắm board.
 
 Chạy:  python tools/sim_device.py --host localhost --arm
-Gõ lệnh trong lúc chạy:  arm | disarm | empty | fill | dry 2 | wet 2 | broken 3 | fix 3 | quit
+Gõ lệnh trong lúc chạy:  arm (công tắc AUTO BẬT) | disarm (TẮT) | empty | fill | dry 2 | wet 2 | broken 3 | fix 3 | quit
 """
 import argparse
 import asyncio
@@ -71,18 +71,18 @@ class Sim:
         t0 = time.time()
         end = t0 + seconds
         while time.time() < end:
-            if self.running != zone or not self.water_ok or not self.armed:
+            if self.running != zone or not self.water_ok or (cmd_id is None and not self.armed):
                 break
             await asyncio.sleep(0.1)
-        stopped_early = self.running != zone or not self.water_ok or not self.armed
+        aborted = not self.water_ok or (cmd_id is None and not self.armed)  # công tắc chỉ ngắt tự tưới
         if self.running == zone:
             self.running = None
         self.moisture[zone] = min(100, self.moisture[zone] + 6 * seconds)
         await self.state()
         if cmd_id:
-            if stopped_early and (not self.water_ok or not self.armed):
+            if aborted:
                 await self.pub("cmd/ack", {"id": cmd_id, "status": "failed",
-                                           "message": "Bơm dừng giữa chừng vì bình cạn hoặc bị khóa."})
+                                           "message": "Bơm dừng giữa chừng: Bình cạn nước"})
             else:
                 await self.pub("cmd/ack", {"id": cmd_id, "status": "completed",
                                            "seconds": round(min(seconds, time.time() - t0), 1)})
@@ -90,8 +90,6 @@ class Sim:
     def reject_reason(self, zone):
         if not self.water_ok:
             return "Bình đã cạn nước."
-        if not self.armed:
-            return "Thiết bị chưa được ARM."
         if zone in self.broken:
             return "Cảm biến vùng này lỗi."
         if self.running is not None:
@@ -167,15 +165,15 @@ class Sim:
             if not parts:
                 continue
             cmd, arg = parts[0], (int(parts[1]) if len(parts) > 1 and parts[1].isdigit() else None)
-            if cmd == "arm" and self.water_ok:
-                self.armed = True; await self.event(None, "info", "Đã mở khóa tưới (ARM)")
+            if cmd == "arm":
+                self.armed = True; await self.event(None, "info", "Công tắc BẬT: cho phép tự tưới")
             elif cmd == "disarm":
-                self.armed = False; self.running = None; await self.event(None, "info", "Đã khóa tưới")
+                self.armed = False; await self.event(None, "info", "Công tắc TẮT: không tự tưới, vẫn tưới tay được")
             elif cmd == "empty":
-                self.water_ok = False; self.armed = False; self.running = None
-                await self.event(None, "failed", "Bình cạn nước: đã dừng bơm và khóa tưới")
+                self.water_ok = False; self.running = None
+                await self.event(None, "failed", "Bình cạn nước: đã dừng bơm, chặn mọi lần tưới")
             elif cmd == "fill":
-                self.water_ok = True; await self.event(None, "info", "Bình đã đủ nước. Gạt công tắc ARM để mở khóa")
+                self.water_ok = True; await self.event(None, "info", "Bình đã đủ nước: tưới lại được")
             elif cmd == "dry" and arg:
                 self.moisture[arg] = 15
             elif cmd == "wet" and arg:
@@ -196,10 +194,10 @@ class Sim:
             await client.subscribe(self.prefix + "cmd", qos=1)
             await client.subscribe(self.prefix + "config/set", qos=1)
             await self.pub("online", "1", retain=True)
-            await self.event(None, "info", "Thiết bị khởi động: bơm tắt, chờ ARM")
+            await self.event(None, "info", "Thiết bị khởi động: bơm tắt")
             if self.a.arm:
                 self.armed = True
-                await self.event(None, "info", "Đã mở khóa tưới (ARM)")
+                await self.event(None, "info", "Công tắc BẬT: cho phép tự tưới")
             await self.state()
             tasks = [asyncio.create_task(self.telemetry_loop()), asyncio.create_task(self.auto_loop())]
             if not self.a.no_console:
@@ -221,7 +219,7 @@ if __name__ == "__main__":
     p.add_argument("--device", default="SG-014")
     p.add_argument("--interval", type=float, default=10, help="chu kỳ gửi telemetry (giây)")
     p.add_argument("--dry-rate", type=float, default=0.05, help="độ ẩm giảm mỗi giây")
-    p.add_argument("--arm", action="store_true", help="tự ARM khi khởi động")
+    p.add_argument("--arm", action="store_true", help="công tắc AUTO ở vị trí BẬT khi khởi động")
     p.add_argument("--no-console", action="store_true")
     main = Sim(p.parse_args()).run()
     if sys.platform != "win32":
