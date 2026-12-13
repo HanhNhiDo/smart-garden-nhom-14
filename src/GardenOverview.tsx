@@ -1,15 +1,15 @@
-import { Droplet, LockKeyhole, Power, Sun, Thermometer, Waves, WifiOff } from 'lucide-react';
+import { Droplet, Power, Sun, Thermometer, Waves, WifiOff } from 'lucide-react';
 import type { Garden } from './types';
 
 const number = new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 1 });
 
+// device.armed = công tắc AUTO trên thiết bị đang BẬT (cho phép tự tưới). Tưới tay không phụ thuộc công tắc.
 function pumpStatus(garden: Garden, connected: boolean) {
   if (!connected) return { icon: WifiOff, title: 'Mất kết nối', detail: 'Kiểm tra nguồn điện và Wi-Fi của thiết bị.', tone: 'offline' };
-  if (!garden.device.waterOk) return { icon: Waves, title: 'Bình cạn nước', detail: 'Thêm nước rồi gạt công tắc ARM tắt rồi bật lại.', tone: 'locked' };
-  if (!garden.device.armed) return { icon: LockKeyhole, title: 'Tưới đang khóa', detail: 'Bình đủ nước. Gạt công tắc ARM tắt rồi bật lại để cho phép tưới.', tone: 'locked' };
+  if (!garden.device.waterOk) return { icon: Waves, title: 'Bình cạn nước', detail: 'Bơm bị chặn để tránh chạy khô. Thêm nước vào bình là tưới lại được.', tone: 'locked' };
   const running = garden.zones.find(zone => zone.pump === 'running');
   if (running) return { icon: Droplet, title: `Đang tưới vùng ${running.id}`, detail: running.name, tone: 'ready' };
-  return { icon: Power, title: 'Sẵn sàng tưới', detail: 'Bình đủ nước', tone: 'ready' };
+  return { icon: Power, title: 'Sẵn sàng tưới', detail: garden.device.armed ? 'Tự tưới: bật' : 'Tự tưới: tắt (công tắc AUTO). Vẫn tưới tay được.', tone: 'ready' };
 }
 
 export default function GardenOverview({ garden, connected }: { garden: Garden; connected: boolean }) {

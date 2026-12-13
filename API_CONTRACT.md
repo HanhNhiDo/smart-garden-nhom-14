@@ -40,7 +40,7 @@ Trả `[]` khi không có dữ liệu. Các chỉ số môi trường là dữ l
 { "zoneId": 1, "action": "water", "requestId": "uuid", "expiresAt": "2026-12-06T07:00:05Z" }
 ```
 
-`action`: water (một xung theo cấu hình đã áp dụng) hoặc stop. Backend chống lặp bằng requestId, kiểm tra hết hạn, ARM, phao, cảm biến và một bơm tại một thời điểm. Không xếp hàng tưới để chạy muộn khi người dùng không còn chờ. Stop phải được ưu tiên và vẫn cho phép khi không còn đủ điều kiện bắt đầu tưới.
+`action`: water (một xung theo cấu hình đã áp dụng) hoặc stop. Backend chống lặp bằng requestId, kiểm tra hết hạn, mực nước, cảm biến và một bơm (công tắc AUTO `armed` chỉ bật/tắt tự tưới, không chặn tưới tay) tại một thời điểm. Không xếp hàng tưới để chạy muộn khi người dùng không còn chờ. Stop phải được ưu tiên và vẫn cho phép khi không còn đủ điều kiện bắt đầu tưới.
 
 HTTP 202 hoặc 200:
 
@@ -70,7 +70,7 @@ Trả 204 hoặc JSON bất kỳ khi thành công. Trả lỗi khi chưa thể �
 
 ## POST /alerts/:id/acknowledge
 
-Không cần body; trả 204 hoặc JSON. Chỉ ghi nhận đã xem, không xóa điều kiện cảnh báo và không ARM lại thiết bị.
+Không cần body; trả 204 hoặc JSON. Chỉ ghi nhận đã xem, không xóa điều kiện cảnh báo và không đổi trạng thái thiết bị.
 
 ## Lỗi và kết nối
 

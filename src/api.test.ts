@@ -32,11 +32,18 @@ describe('Luồng điều khiển mô phỏng', () => {
     expect((await api.getCommand(c.id)).status).toBe('completed');
     expect((await api.getGarden()).zones.every(z => z.pump === 'idle')).toBe(true);
   });
-  it.each(['empty', 'offline', 'locked', 'sensor'] as const)('khóa tưới trong tình huống %s', async scenario => {
+  it.each(['empty', 'offline', 'sensor'] as const)('khóa tưới trong tình huống %s', async scenario => {
     const api = createMockApi(); api.setScenario(scenario);
     const g = await api.getGarden();
     expect(blockedReason(g, 3)).toBeTruthy();
     await expect(api.sendCommand(3, 'water')).rejects.toThrow();
+  });
+  it('công tắc AUTO tắt vẫn cho tưới tay', async () => {
+    const api = createMockApi(); api.setScenario('locked');
+    const g = await api.getGarden();
+    expect(g.device.armed).toBe(false);
+    expect(blockedReason(g, 1)).toBeNull();
+    expect((await api.sendCommand(1, 'water')).status).toBe('pending');
   });
   it('cạn nước khi đang chạy dẫn đến lệnh thất bại và bơm tắt', async () => {
     const api = createMockApi(); const c = await api.sendCommand(1, 'water');
