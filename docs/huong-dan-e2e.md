@@ -7,7 +7,7 @@ Làm lần lượt từng giai đoạn. Mỗi giai đoạn có mục **✅ Đạ
 | 1 | Chạy backend + web trên laptop với thiết bị giả lập | Không |
 | 2 | Nạp firmware, ESP32 kết nối backend | Có, chỉ cắm USB |
 | 3 | Hiệu chuẩn cảm biến | Có |
-| 4 | Nối công tắc ARM | Có |
+| 4 | Nối công tắc AUTO | Có |
 | 5 | Chuyển sang nguồn 5V thật | Có |
 | 6 | Kiểm thử toàn bộ trên board thật | Có |
 | 7 | Vận hành lâu dài và điều khiển từ xa | Có |
@@ -85,7 +85,7 @@ npm ci
 npm run dev
 ```
 
-Mở **http://localhost:5173** (không dùng `127.0.0.1`), đăng nhập. Thử **Tưới ngay** một vùng. Trong cửa sổ giả lập gõ `dry 2`, `empty`, `fill`, `arm` để xem web đổi theo.
+Mở **http://localhost:5173** (không dùng `127.0.0.1`), đăng nhập. Thử **Tưới ngay** một vùng. Trong cửa sổ giả lập gõ `dry 2`, `empty`, `fill`, `arm` / `disarm` (bật/tắt công tắc AUTO) để xem web đổi theo.
 
 **1.5.** Tắt thiết bị giả lập (Ctrl+C) trước khi sang giai đoạn 2, vì nó dùng cùng `DEVICE_ID` với board thật.
 
@@ -95,37 +95,50 @@ Mở **http://localhost:5173** (không dùng `127.0.0.1`), đăng nhập. Thử 
 
 ## Giai đoạn 2. Nạp firmware và kết nối backend
 
-Ở giai đoạn này board vẫn cắm USB laptop như lúc thử cảm biến. Chưa cần chạy bơm.
+Ở giai đoạn này board vẫn cắm USB laptop. **Chưa nối dây bơm vào relay** (hoặc thả cả 3 bơm vào bình nước): nếu công tắc AUTO đang BẬT và cảm biến đất để ngoài không khí, board sẽ tự bơm ngay.
 
-**2.1. Thông tin Wi-Fi.** Trong `firmware/smart_garden/`, sao chép `secrets.example.h` thành `secrets.h` rồi điền Wi-Fi. ESP32 **chỉ bắt được Wi-Fi 2.4 GHz** và phải cùng mạng với laptop.
+Board và backend gặp nhau qua **broker MQTT công cộng** `broker.hivemq.com:1883` trên Internet, nên board **chạy độc lập với laptop**: chỉ cần Wi-Fi có Internet, laptop ở mạng nào cũng được.
 
-**2.2. Địa chỉ backend.** Trên laptop chạy `ipconfig`, lấy **IPv4 của mục "Wireless LAN adapter Wi-Fi"** (bỏ qua các mục VirtualBox, WSL, vEthernet). Điền vào `secrets.h`:
+**2.1. `secrets.h`.** Trong `firmware/smart_garden/`, sao chép `secrets.example.h` thành `secrets.h`, điền:
+- Wi-Fi: ESP32 **chỉ bắt được Wi-Fi 2.4 GHz**. Hotspot điện thoại dùng được.
+- `DEVICE_ID`: một chuỗi **ngẫu nhiên, khó đoán** (ví dụ `SG-014-k7q2x9`). Đây cũng là tên topic, ai biết nó là gửi được lệnh qua broker công cộng.
+- Để nguyên "Cách 1" (broker công cộng).
 
-```c
-#define MQTT_HOST "192.168.x.y"
+**2.2. Backend dùng cùng broker và `DEVICE_ID`.** Trong `.env` ở thư mục gốc:
+
+```dotenv
+DEVICE_ID=<giống hệt secrets.h>
+MQTT_HOST=broker.hivemq.com
+MQTT_PORT=1883
 ```
 
-IP có thể đổi khi đổi mạng hoặc khởi động lại router. Muốn cố định thì đặt "DHCP reservation" cho laptop trong trang quản trị router.
+rồi `docker compose up -d`. Log backend phải có `sg.mqtt: Đã kết nối MQTT broker.hivemq.com:1883` (`docker compose logs backend`).
 
-**2.3. Tường lửa: thường không cần làm gì.** Broker chạy trong Docker, và lần đầu cài Docker Desktop, Windows đã hỏi cho phép `Docker Desktop Backend` (đã bấm Allow). Rule đó chỉ áp dụng cho đúng loại mạng (Public/Private) được chọn lúc bấm Allow, nên **để nguyên loại mạng** của Wi-Fi, đừng đổi. Chỉ khi board báo `mqtt:--` mà mọi thứ khác đúng thì mới kiểm tra: PowerShell chạy `Get-NetFirewallRule -DisplayName "Docker Desktop Backend" | Select Profile, Action`.
+> Broker công cộng **không có mật khẩu**: ai biết `DEVICE_ID` cũng gửi được lệnh tưới. Lệnh chỉ chạy tối đa 3 giây mỗi lần và bị chặn khi bình cạn, nhưng trước khi để board chạy không người trông nên chuyển sang HiveMQ Cloud có tài khoản ("Cách 2" trong `secrets.h`, xem `firmware/README.md` mục 0). Muốn chặn hẳn bơm: tắt nguồn SW1.
 
-> Broker nằm trên laptop nên board phải tới được IP nội bộ của laptop, tức là **cùng một mạng Wi-Fi**. Mạng trường/công ty thường chặn các thiết bị gọi nhau trực tiếp, nên dùng Wi-Fi nhà hoặc hotspot điện thoại. Nếu muốn board và laptop ở hai mạng khác nhau, phải chuyển broker lên cloud (cần thêm TLS và tài khoản MQTT).
-
-**2.4. Nạp.** Arduino IDE → Board **ESP32 Dev Module** → chọn cổng COM → Upload. Mở Serial Monitor **115200**. Cứ 5 giây board in một dòng:
+**2.3. Nạp.** Arduino IDE → Board **ESP32 Dev Module** → chọn cổng COM → Upload. Mở Serial Monitor **115200**. Cứ 5 giây board in một dòng:
 
 ```
-[do] dat 45/38/60 (tho 2490/2700/2210)  nuoc 750(ok)  T=28.9 H=58.8 lux=301  khoa  wifi:ok mqtt:ok
+[do] dat 45/38/60 (tho 2490/2700/2210)  nuoc 750(ok)  T=28.9 H=58.8 lux=301  AUTO:tat  wifi:ok gio:ok mqtt:ok
 ```
 
 | Thấy gì | Nguyên nhân thường gặp |
 |---|---|
 | `wifi:--` mãi | Sai tên/mật khẩu, hoặc Wi-Fi 5 GHz |
-| `wifi:ok mqtt:--`, dòng `[mqtt] loi -2` | Sai `MQTT_HOST`, laptop và board khác mạng Wi-Fi, Docker chưa chạy, tường lửa (mục 2.3) |
+| `wifi:ok mqtt:--`, dòng `[mqtt] loi -2` | Wi-Fi không ra được Internet, hoặc sai `MQTT_HOST` |
 | `[cam bien] ... LOI` | Dây I2C (SDA 21, SCL 22) hoặc sai địa chỉ cảm biến |
+
+**2.4. Kiểm tra board mà chưa cần backend (tùy chọn).** Nghe mọi bản tin của board trên broker (cần Docker Desktop đang chạy):
+
+```powershell
+docker run --rm -it eclipse-mosquitto:2 mosquitto_sub -h broker.hivemq.com -t "sg/<DEVICE_ID>/#" -v
+```
+
+Phải thấy `online 1`, `state`, `telemetry` mỗi 60 giây, `event` khi gạt công tắc. Laptop có thể mất khoảng 8 giây mới kết nối được (thử IPv6 trước), board thì không.
 
 **2.5.** Mở lại <http://localhost:3000/api/health>, và tải lại web.
 
-✅ **Đạt khi:** `deviceOnline: true`. Web hiện nhiệt độ, độ ẩm, ánh sáng, độ ẩm đất thật. Thẻ trạng thái báo **Tưới đang khóa** (đúng, vì chưa có công tắc).
+✅ **Đạt khi:** `deviceOnline: true`. Web hiện nhiệt độ, độ ẩm, ánh sáng, độ ẩm đất thật.
 
 ---
 
@@ -159,24 +172,35 @@ Board chỉ báo cạn khi **3 lần đọc liên tiếp** (khoảng 6 giây) d�
 
 ---
 
-## Giai đoạn 4. Nối công tắc ARM
+## Giai đoạn 4. Nối công tắc AUTO
+
+Công tắc nối vào GPIO23 **chỉ bật/tắt tự tưới**:
+
+| Công tắc | Tự tưới theo ngưỡng | Tưới tay (web) |
+|---|---|---|
+| **BẬT** | Có | Có |
+| **TẮT** | Không (đang tự tưới thì dừng ngay) | **Vẫn có** |
+
+Trạng thái lấy đúng vị trí công tắc, kể cả lúc khởi động (không cần gạt lại). Bình cạn thì mọi lần bơm đều bị chặn, bất kể công tắc. Web không đổi được công tắc, chỉ hiển thị.
 
 **Rút hết nguồn** (USB và adapter) trước khi nối.
 
 | Loại công tắc | Nối |
 |---|---|
 | 2 chân | Một chân → **GPIO23**, chân kia → **GND** |
-| 3 chân | **Chân giữa** → GPIO23, **một chân bên** → GND, chân còn lại để trống |
+| 3 chân | **Chân giữa** → GPIO23, **chân bên thông với chân giữa ở vị trí BẬT** → GND (đo thông mạch), chân còn lại để trống |
 
-Không cần điện trở (firmware bật điện trở kéo lên trong chip). Dán nhãn **TẮT / BẬT** cạnh công tắc. Đặt ở chỗ dễ với tay, xa chỗ nước có thể bắn vào.
+Không cần điện trở (firmware bật điện trở kéo lên trong chip). **Không nối công tắc vào 3V3/5V.** Dán nhãn **TẮT / BẬT**.
 
-Thử:
-1. Gạt **TẮT**, cấp nguồn. Serial: `khoa`.
-2. Gạt **BẬT**. Serial: `[event] ... Đã mở khóa tưới (ARM)` và `ARMED`. Web hết báo khóa.
-3. Gạt **TẮT**. Serial: `Đã khóa tưới bằng công tắc ARM`.
-4. Để **BẬT** rồi khởi động lại board (nút EN). Board phải vẫn `khoa` và in `cong tac dang BAT: gat TAT roi BAT lai`. Gạt tắt rồi bật thì mở khóa.
+Thử (thả bơm vào bình nước hoặc chưa nối bơm, vì công tắc BẬT là board có thể tự bơm):
+1. Gạt **TẮT**, bấm EN. Serial: `[auto] cong tac TAT`, dòng trạng thái có `AUTO:tat`.
+2. Gạt **BẬT**. Serial: `Công tắc BẬT: cho phép tự tưới`, `AUTO:bat`. Web: "Tự tưới: bật".
+3. Để **BẬT**, bấm EN. Board in ngay `[auto] cong tac BAT` (không cần gạt lại).
+4. Gạt **TẮT** khi đang tự tưới: bơm dừng ngay. Tưới tay từ web khi công tắc TẮT: bơm vẫn chạy.
 
-Không lắp được công tắc ngay thì dùng tạm một dây jumper: cắm GPIO23 vào GND là BẬT, rút ra là TẮT.
+Gạt mà Serial in ngược (BẬT ra `AUTO:tat`) là nhãn bị ngược: dán lại nhãn hoặc đổi chân bên. Gạt mà không có dòng `Công tắc ...` là dây D23/GND lỏng.
+
+Thử riêng bơm và công tắc **không cần Wi-Fi**: nạp `firmware/test_pump/test_pump.ino`, gõ lệnh trên Serial (`b1` bơm tay, `a1` giả lập tự tưới, `x` dừng). Thử xong nạp lại `firmware/smart_garden`.
 
 ✅ **Đạt khi:** cả 4 bước đúng như trên.
 
@@ -207,14 +231,14 @@ Theo sơ đồ: adapter 5V ≥ 3A → jack J_DC → cầu chì F1 T2A → công 
 
 ### 5.3. Bật lần đầu
 
-1. Công tắc ARM **TẮT**. Đặt cả 3 bơm **trong bình nước** (bơm chạy khô sẽ nhanh hỏng), đầu ống hướng vào chậu hoặc cốc.
+1. Công tắc AUTO **TẮT**. Đặt cả 3 bơm **trong bình nước** (bơm chạy khô sẽ nhanh hỏng), đầu ống hướng vào chậu hoặc cốc.
 2. Chế độ phát triển (rút J_PWR, cắm USB). Bật SW1.
 3. Lúc khởi động **không relay nào được đóng** (không nghe tiếng tách, không đèn relay sáng).
 4. Đo đường +5V: khoảng 5 V.
 
 ### 5.4. Thử từng bơm từ web
 
-Gạt ARM **BẬT**. Trên web bấm **Tưới ngay** lần lượt vùng 1, 2, 3:
+Để công tắc AUTO **TẮT** (tránh tự tưới chen vào). Trên web bấm **Tưới ngay** lần lượt vùng 1, 2, 3:
 - Đúng bơm của vùng đó chạy khoảng 3 giây rồi tắt.
 - Web chuyển **Đang tưới**, rồi nhật ký ghi "Đã tưới trong 3 giây".
 - Trong lúc bơm chạy, đường +5V **không xuống dưới 4,75 V**.
@@ -227,7 +251,7 @@ Gạt ARM **BẬT**. Trên web bấm **Tưới ngay** lần lượt vùng 1, 2, 
 
 ### 5.5. Chuyển sang chạy thật
 
-Tắt SW1 → rút USB → cắm J_PWR → bật SW1. Board tự kết nối Wi-Fi/MQTT, web hiện online sau vài giây. Board luôn khởi động ở trạng thái khóa, gạt ARM tắt rồi bật để cho phép tưới.
+Tắt SW1 → rút USB → cắm J_PWR → bật SW1. Board tự kết nối Wi-Fi/MQTT, web hiện online sau vài giây. Công tắc AUTO ở vị trí nào thì board theo vị trí đó.
 
 ✅ **Đạt khi:** chạy bằng adapter, không cắm USB, tưới từ web được cả 3 vùng, không bị khởi động lại.
 
@@ -245,11 +269,11 @@ Ghi kết quả thực tế (thời gian, ảnh chụp) để đưa vào báo c�
 | 4 | Một bơm một lúc | Tưới vùng 1, ngay sau đó tưới vùng 2 | Web báo đang tưới vùng khác, bơm 2 không chạy |
 | 5 | Dừng | Bấm dừng khi bơm đang chạy | Bơm tắt ngay, nhật ký ghi "dừng sớm" |
 | 6 | Chỉnh ngưỡng | Đổi ngưỡng vùng 2, tải lại trang, rồi bấm nút EN trên board | Web và board (`[cfg] vung 2`) giữ ngưỡng mới, 2 vùng còn lại giữ nguyên |
-| 7 | Tự tưới | Vùng 1 chế độ Tự động, rút cảm biến 1 ra để khô, ARM | Bơm 1 chạy 3 giây, chờ 120 giây, lặp tối đa 3 lần rồi báo lỗi và nghỉ 30 phút. Cắm cảm biến vào đất ẩm thì ngừng tưới |
-| 8 | Cạn nước | Nhấc cảm biến mực nước khỏi nước | Khoảng 6 giây sau: báo cạn, khóa tưới, web cảnh báo. Thêm nước + gạt ARM tắt/bật thì tưới lại được, cảnh báo cũ vẫn còn trong lịch sử |
-| 9 | Khóa giữa chừng | Gạt ARM TẮT khi bơm đang chạy | Bơm tắt ngay |
+| 7 | Tự tưới | Vùng 1 chế độ Tự động, rút cảm biến 1 ra để khô, công tắc AUTO BẬT | Bơm 1 chạy 3 giây, chờ 120 giây, lặp tối đa 3 lần rồi báo lỗi và nghỉ 30 phút. Cắm cảm biến vào đất ẩm thì ngừng tưới |
+| 8 | Cạn nước | Nhấc cảm biến mực nước khỏi nước | Khoảng 6 giây sau: báo cạn, chặn mọi lần bơm, web cảnh báo. Thêm nước thì tưới lại được, cảnh báo cũ vẫn còn trong lịch sử |
+| 9 | Tắt tự tưới giữa chừng | Gạt công tắc AUTO TẮT khi đang tự tưới | Bơm tắt ngay. Tưới tay thì vẫn chạy đủ xung |
 | 10 | Mất Wi-Fi | Tắt router/hotspot khi bơm đang chạy | Bơm vẫn tắt đúng 3 giây. Web báo mất kết nối. Tự tưới vẫn chạy khi mất mạng |
-| 11 | Mất điện | Rút adapter khi bơm đang chạy, cắm lại | Board khởi động ở trạng thái khóa, lệnh cũ không chạy lại |
+| 11 | Mất điện | Rút adapter khi bơm đang chạy, cắm lại | Bơm tắt khi khởi động, lệnh cũ không chạy lại |
 | 12 | Cảm biến hỏng | Rút dây AOUT cảm biến 3 | Web báo cảm biến vùng 3 lỗi, tưới vùng 3 bị từ chối |
 
 ---

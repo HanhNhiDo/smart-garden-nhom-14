@@ -8,10 +8,10 @@
 - **Phần cứng đã test chạy được toàn bộ:** 3 cảm biến đất (GPIO34/35/32), cảm biến mực nước S + − (S → GPIO33, + → GPIO19 chỉ bật khi đo), AHT20 + BMP280 + BH1750 (I2C 21/22, địa chỉ 0x38/0x77/0x23), 3 bơm.
 - **Driver bơm đổi từ DRV8833 sang relay SRD-05VDC-SL-C:** module 2 kênh (IN1 → GPIO25, IN2 → GPIO26, kích mức thấp) + module 1 kênh (IN → GPIO27, kích mức cao). COM → +5V, NO → dây + bơm, NC trống. Mỗi bơm có tụ CBB + diode (1N4007/1N5819, vạch về +) hàn sát chân bơm; C_BULK 470–1000 µF ở nguồn 5V.
 - **BMP280 đọc đúng** (~1004 hPa) sau khi sửa lỗi code cũ kéo chân relay xuống LOW làm relay đóng.
-- **ARM bằng công tắc gạt** GPIO23 ↔ GND: khởi động/cạn nước là khóa; gạt tắt → bật để mở khóa.
+- **Công tắc AUTO** GPIO23 ↔ GND (đổi 13/12): BẬT cho phép tự tưới, TẮT chỉ tắt tự tưới; tưới tay luôn chạy. Trạng thái theo vị trí thật, kể cả lúc khởi động. Bình cạn chặn mọi lần bơm.
 - **Backend chọn Python FastAPI** (thay Go/Gin) + PostgreSQL + Mosquitto MQTT; khớp API_CONTRACT của frontend (repo HanhNhiDo/smart-garden-nhom-14). Đã kiểm thử end-to-end với thiết bị giả lập và frontend thật.
 - **Firmware chính** đã viết: tự tưới theo ngưỡng/xung/ngấm/tối đa theo từng vùng, nhận lệnh tưới/dừng và cấu hình qua MQTT, lưu cấu hình NVS. Chưa nạp thử trên board.
-- **Việc tiếp theo:** nối công tắc ARM, hiệu chuẩn mốc ướt cảm biến đất và ngưỡng mực nước, nạp firmware, chạy backend + web với board thật theo bảng kiểm thử demo.
+- **Việc tiếp theo:** nối công tắc AUTO, hiệu chuẩn mốc ướt cảm biến đất và ngưỡng mực nước, nạp firmware, chạy backend + web với board thật theo bảng kiểm thử demo.
 
 ## 1. Tổng quan
 
