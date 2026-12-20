@@ -104,7 +104,13 @@ async def handle_message(subtopic: str, payload: bytes, retained: bool = False) 
         zid = data.get("zoneId") if data.get("zoneId") in ZONE_IDS else None
         msg = str(data.get("message") or "")[:300]
         if msg:
-            await add_activity(zid, msg, status, _ts_from_device(data.get("ts")))
+            ts = _ts_from_device(data.get("ts"))
+            if zid is not None and status == "success" and msg.startswith("Tự động tưới "):
+                await db.execute(
+                    "UPDATE zones SET last_watered = GREATEST(last_watered, %s) WHERE id = %s",
+                    (ts, zid),
+                )
+            await add_activity(zid, msg, status, ts)
     await evaluate_alerts()
 
 

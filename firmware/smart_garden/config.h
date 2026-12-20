@@ -27,7 +27,7 @@
 #endif
 
 // Chu kỳ gửi số đo lên backend (giây). README của FE đề xuất ~300; demo nên để 60.
-#define TELEMETRY_SEC 60
+#define TELEMETRY_SEC 30
 
 // ----- Hiệu chuẩn cảm biến độ ẩm đất (số thô ADC 0..4095) -----
 // DRY: cảm biến để ngoài không khí (đo 13/12/2026: 3353–3380 / 3280–3295 / 3328–3343)
