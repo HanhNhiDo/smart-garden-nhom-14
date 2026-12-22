@@ -1,6 +1,6 @@
 # Hợp đồng tích hợp frontend Smart Garden
 
-Repo đã triển khai các endpoint `/session` cho backend đăng nhập SQL Server. Các endpoint thiết bị và dữ liệu bên dưới là đề xuất để chốt với nhóm backend và firmware. Base URL cho dữ liệu lấy từ `VITE_API_BASE_URL`, ví dụ `http://localhost:3000/api`. Phản hồi có nội dung dùng JSON và thời gian ISO 8601 UTC. Vùng được định danh bằng số 1, 2, 3.
+Đây là đề xuất để chốt với thành viên làm backend/firmware, chưa phải API đang có. Base URL lấy từ `VITE_API_BASE_URL`; ví dụ `http://localhost:3000/api`. Tất cả endpoint trả JSON, thời gian ISO 8601 UTC. Vùng được định danh bằng số 1, 2, 3.
 
 ## GET /garden
 
@@ -76,9 +76,7 @@ Không cần body; trả 204 hoặc JSON. Chỉ ghi nhận đã xem, không xóa
 
 HTTP 400 dữ liệu sai, 404 không tồn tại, 409 xung đột/khóa an toàn, 503 thiết bị offline. Body `{ "message": "Lý do dễ hiểu" }`. CORS chỉ cho origin frontend phù hợp. Request frontend timeout 8 giây.
 
-Frontend xác thực qua cookie phiên do backend cấp. `GET /session` trả 200 với `{ username, role }` khi còn phiên và 401 khi cần đăng nhập. `POST /session` nhận JSON gồm `username` và `password`, trả 200 với thông tin tài khoản cùng cookie HttpOnly khi thành công và 401 khi sai. `DELETE /session` thu hồi phiên và trả 204. Các API dữ liệu và điều khiển phải kiểm tra phiên và trả 401 khi hết hạn. Với hai origin khác nhau, backend phải cho phép credentials cho đúng origin frontend và bảo vệ các request ghi khỏi CSRF.
-
-`POST /users` nhận JSON gồm `username` và `password` (ít nhất 8 ký tự). Backend kiểm tra phiên và quyền quản trị trước khi tạo tài khoản vai trò `member`, rồi trả 201. Mã 401 báo phiên không hợp lệ, 403 báo thiếu quyền, 400 báo dữ liệu sai và 409 báo trùng tên đăng nhập.
+Frontend xác thực qua cookie phiên do backend cấp. GET /session trả 200 hoặc 204 khi còn phiên, 401 khi cần đăng nhập. POST /session nhận JSON gồm username và password, trả 200 hoặc 204 cùng cookie HttpOnly khi thành công, 401 khi sai. DELETE /session thu hồi phiên và trả 204. Các API dữ liệu và điều khiển phải kiểm tra phiên và trả 401 khi hết hạn. Với hai origin khác nhau, backend phải cho phép credentials cho đúng origin frontend và bảo vệ các request ghi khỏi CSRF.
 
 ### Lịch sử cảnh báo
 

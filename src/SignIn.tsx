@@ -3,39 +3,22 @@ import { ArrowRight, Eye, EyeOff, Sprout } from 'lucide-react';
 import App from './App';
 import Plant from './Plant';
 import { apiBase, isMock } from './api';
-import type { SessionAccount } from './types';
 
 const demoSession = 'smart-garden.demo.session';
-const rateLimitMessage = 'Đã thử đăng nhập quá nhiều lần. Vui lòng đợi một phút rồi thử lại.';
-const demoCredentials = import.meta.env.MODE !== 'auth' && import.meta.env.VITE_AUTH_MODE !== 'api'
-  ? { username: 'nhom14', password: 'vuon14' }
-  : undefined;
-const demoAuth = isMock && demoCredentials !== undefined;
-const defaultAccount: SessionAccount = { username: 'Nhóm 14', role: 'member' };
-const sessionBase = (import.meta.env.VITE_AUTH_BASE_URL || (isMock ? '/api' : apiBase)).replace(/\/$/, '');
+const demoUser = 'nhom14';
+const demoPassword = 'vuon14';
 
-async function authRequest(path: '/session' | '/users', method: 'GET' | 'POST' | 'DELETE', body?: object) {
-  return fetch(`${sessionBase}${path}`, {
+async function sessionRequest(method: 'GET' | 'POST' | 'DELETE', body?: object) {
+  const response = await fetch(`${apiBase}/session`, {
     method, credentials: 'include', cache: 'no-store', signal: AbortSignal.timeout(8000),
     ...(body && { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }),
   });
-}
-
-async function readSession(method: 'GET' | 'POST', body?: object): Promise<SessionAccount | null> {
-  const response = await authRequest('/session', method, body);
-  if (response.status === 429) throw new Error(rateLimitMessage);
-  if (response.status === 401) return null;
-  if (!response.ok) throw new Error('Không kết nối được với máy chủ. Bạn thử lại nhé.');
-  if (response.status === 204 || !response.headers.get('content-type')?.includes('application/json')) return defaultAccount;
-  const bodyText = await response.text();
-  if (!bodyText.trim()) return defaultAccount;
-  const account = JSON.parse(bodyText);
-  if (typeof account?.username !== 'string') return defaultAccount;
-  return { username: account.username, role: account.role === 'admin' ? 'admin' : 'member' };
+  if (!response.ok && response.status !== 401) throw new Error('Không kết nối được với máy chủ. Bạn thử lại nhé.');
+  return response.ok;
 }
 
 export default function SignIn() {
-  const [session, setSession] = useState<SessionAccount | null>();
+  const [state, setState] = useState<'checking' | 'guest' | 'signedIn'>('checking');
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [visible, setVisible] = useState(false);
@@ -46,16 +29,14 @@ export default function SignIn() {
     let mounted = true;
     async function restore() {
       try {
-        const account = demoAuth
-          ? (sessionStorage.getItem(demoSession) === 'active' ? defaultAccount : null)
-          : await readSession('GET');
-        if (mounted) setSession(account);
+        const valid = isMock ? sessionStorage.getItem(demoSession) === 'active' : await sessionRequest('GET');
+        if (mounted) setState(valid ? 'signedIn' : 'guest');
       } catch {
-        if (mounted) { setSession(null); setError('Chưa kiểm tra được phiên đăng nhập. Vui lòng thử lại.'); }
+        if (mounted) { setState('guest'); setError('Chưa kiểm tra được phiên đăng nhập. Vui lòng thử lại.'); }
       }
     }
     function expired() {
-      setSession(null);
+      setState('guest');
       setError('Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.');
     }
     void restore();
@@ -63,63 +44,27 @@ export default function SignIn() {
     return () => { mounted = false; window.removeEventListener('garden-session-expired', expired); };
   }, []);
 
-  const signedIn = Boolean(session);
-  useEffect(() => {
-    if (demoAuth || !signedIn) return;
-    let active = true;
-    async function checkSession() {
-      try {
-        const account = await readSession('GET');
-        if (!active) return;
-        setSession(account);
-        if (!account) setError('Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.');
-      } catch { /* Keep the current view during a temporary connection failure. */ }
-    }
-    const timer = window.setInterval(() => void checkSession(), 60_000);
-    return () => { active = false; window.clearInterval(timer); };
-  }, [signedIn]);
-
   async function submit(e: FormEvent) {
     e.preventDefault();
     if (busy) return;
     setBusy(true); setError('');
     try {
-      const account = demoAuth
-        ? (username.trim() === demoCredentials?.username && password === demoCredentials?.password ? defaultAccount : null)
-        : await readSession('POST', { username: username.trim(), password });
-      if (!account) { setError('Tên đăng nhập hoặc mật khẩu chưa đúng.'); return; }
-      if (demoAuth) sessionStorage.setItem(demoSession, 'active');
-      setPassword(''); setVisible(false); setSession(account);
-    } catch (cause) { setError(cause instanceof Error && cause.message === rateLimitMessage ? rateLimitMessage : 'Chưa đăng nhập được. Vui lòng thử lại.'); }
+      const valid = isMock ? username.trim() === demoUser && password === demoPassword
+        : await sessionRequest('POST', { username: username.trim(), password });
+      if (!valid) { setError('Tên đăng nhập hoặc mật khẩu chưa đúng.'); return; }
+      if (isMock) sessionStorage.setItem(demoSession, 'active');
+      setPassword(''); setVisible(false); setState('signedIn');
+    } catch { setError('Chưa đăng nhập được. Vui lòng thử lại.'); }
     finally { setBusy(false); }
   }
 
   async function signOut() {
-    if (demoAuth) sessionStorage.removeItem(demoSession);
-    else {
-      const response = await authRequest('/session', 'DELETE');
-      if (!response.ok && response.status !== 401) throw new Error('Không thể đăng xuất.');
-    }
-    setError(''); setSession(null);
+    if (isMock) sessionStorage.removeItem(demoSession);
+    else await sessionRequest('DELETE');
+    setError(''); setState('guest');
   }
 
-  async function createAccount(username: string, password: string) {
-    const response = await authRequest('/users', 'POST', { username, password });
-    if (response.status === 201) return;
-    if (response.status === 401) {
-      const message = 'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.';
-      setSession(null);
-      setError(message);
-      throw new Error(message);
-    }
-    if (response.status === 400) throw new Error('Nhập tên đăng nhập và mật khẩu có ít nhất 8 ký tự.');
-    if (response.status === 403) throw new Error('Bạn cần quyền quản trị để thêm tài khoản.');
-    if (response.status === 409) throw new Error('Tên đăng nhập này đã được sử dụng.');
-    if (response.status === 429) throw new Error('Bạn đã gửi quá nhiều yêu cầu. Vui lòng thử lại sau.');
-    throw new Error('Chưa tạo được tài khoản. Vui lòng thử lại.');
-  }
-
-  if (session) return <App account={session} onSignOut={signOut} onCreateAccount={session.role === 'admin' ? createAccount : undefined} />;
+  if (state === 'signedIn') return <App onSignOut={signOut} />;
   return <div className="signin-page"><section className="signin-card" aria-labelledby="signin-title">
     <div className="signin-garden">
       <div className="signin-brand"><Sprout size={26} aria-hidden="true" />Smart Garden</div>
@@ -130,7 +75,7 @@ export default function SignIn() {
     </div>
     <div className="signin-form-panel">
     <h1 id="signin-title">Đăng nhập</h1>
-    {session === undefined ? <p role="status">Đang kiểm tra phiên đăng nhập…</p> :
+    {state === 'checking' ? <p role="status">Đang kiểm tra phiên đăng nhập…</p> :
       <form onSubmit={submit}>
         <label htmlFor="signin-user">Tên đăng nhập</label>
         <input id="signin-user" name="username" autoComplete="username" autoCapitalize="none" spellCheck={false} required value={username} onChange={e => setUsername(e.target.value)} />
@@ -141,6 +86,7 @@ export default function SignIn() {
         </div>
         {error && <p className="error" role="alert">{error}</p>}
         <button className="btn primary signin-submit" disabled={busy}>{busy ? 'Đang đăng nhập…' : 'Đăng nhập'}<ArrowRight size={17} /></button>
+        {isMock && <p className="demo-account">Tài khoản mẫu <b>{demoUser}</b> · Mật khẩu <b>{demoPassword}</b></p>}
       </form>}
     </div>
   </section></div>;

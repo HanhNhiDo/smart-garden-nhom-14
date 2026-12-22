@@ -1,7 +1,6 @@
 node_modules/
 dist/
 .npm-cache/
-.local-installers/
 test-results/
 playwright-report/
 .env.local
@@ -13,4 +12,3 @@ qa/
 .env
 .env.*
 !.env.example
-!.env.server.example

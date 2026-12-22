@@ -121,7 +121,6 @@ try {
   assert.equal(await apiPage.locator('.demo-strip').count(), 0);
   await apiPage.close();
   await page.setViewportSize({width:1440,height:1000});
-  await page.locator('summary[aria-label="Tài khoản"]').click();
   await page.getByRole('button', {name:'Đăng xuất'}).click();
   await page.reload();
   await page.getByLabel('Tên đăng nhập').waitFor();
