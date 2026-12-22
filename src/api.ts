@@ -8,7 +8,8 @@ export interface GardenApi {
   updateZone(id: number, config: ZoneConfig): Promise<void>;
   acknowledgeAlert(id: string): Promise<void>;
 }
-export const isMock = (import.meta.env.VITE_DATA_MODE || 'mock') === 'mock';
+export const liveMode = import.meta.env.MODE === 'live';
+export const isMock = !liveMode && (import.meta.env.VITE_DATA_MODE || 'mock') === 'mock';
 export { formatTime } from './time';
 export function blockedReason(g: Garden, zoneId: number): string | null {
   if (!g.device.online || Date.now() - Date.parse(g.device.lastSeen) > 10 * 60_000) return 'Thiết bị mất kết nối hoặc dữ liệu đã cũ.';
@@ -171,9 +172,9 @@ export function validConfig(c: ZoneConfig) {
   if (!c.plant?.trim() || c.plant.length > 40 || typeof c.location !== 'string' || c.location.length > 40) return false;
   return typeof c.name === 'string' && c.name.trim().length > 0 && c.name.length <= 40 && ['auto', 'manual'].includes(c.mode) && Number.isInteger(c.threshold) && c.threshold >= 0 && c.threshold <= 100 && Number.isInteger(c.pulseSeconds) && c.pulseSeconds >= 1 && c.pulseSeconds <= 3 && Number.isInteger(c.soakSeconds) && c.soakSeconds >= 60 && c.soakSeconds <= 600 && Number.isInteger(c.maxPulses) && c.maxPulses >= 1 && c.maxPulses <= 3;
 }
-export const apiBase = (import.meta.env.VITE_API_BASE_URL || '/api').replace(/\/$/, '');
+export const apiBase = liveMode ? '/device-api' : (import.meta.env.VITE_API_BASE_URL || '/api').replace(/\/$/, '');
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
-  const response = await fetch(`${apiBase}${path}`, { credentials: 'include', ...init, headers: { 'Content-Type': 'application/json', ...init?.headers }, signal: AbortSignal.timeout(8000) });
+  const response = await fetch(`${apiBase}${path}`, { credentials: 'include', ...init, headers: { 'Content-Type': 'application/json', ...init?.headers }, signal: AbortSignal.timeout(liveMode ? 16000 : 8000) });
   if (response.status === 401) window.dispatchEvent(new Event('garden-session-expired'));
   if (!response.ok) { const error = await response.json().catch(() => ({})); throw new Error(error.message || `Yêu cầu thất bại (${response.status}).`); }
   return response.status === 204 ? undefined as T : response.json();

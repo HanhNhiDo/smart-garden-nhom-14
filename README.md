@@ -81,7 +81,23 @@ Backend nhận số đo từ ESP32, lưu lịch sử, chuyển lệnh từ web �
 
 **Bàn giao cho bạn làm frontend:** URL gốc của API, tài khoản thử nghiệm và mã thiết bị đã kết nối. Gửi thông tin đăng nhập thật cho nhóm qua kênh riêng. Nếu frontend và backend khác origin, cấu hình CORS cho đúng địa chỉ web và cho phép gửi cookie phiên.
 
-## Kết nối frontend với backend
+## Chạy local với đăng nhập SQL Server và dữ liệu thiết bị
+
+Chuẩn bị SQL Server và `.env.server.local` như mục đăng nhập ở trên. PostgreSQL và MQTT của thiết bị chạy cùng FastAPI trong Docker Compose. Đặt `DEVICE_ID` trong `.env` trùng với ESP32 và khai báo cùng MQTT broker. Trong file `.env` ở thư mục gốc, điền `ADMIN_USERNAME` và `ADMIN_PASSWORD` của tài khoản FastAPI. Docker Compose và backend Node.js cùng đọc file này. Khi PostgreSQL đã có tài khoản đó, hãy điền mật khẩu đang dùng vì FastAPI chỉ tạo tài khoản nếu chưa tồn tại. Git bỏ qua `.env`.
+
+Mở Docker Desktop. Từ thư mục dự án, chạy FastAPI ở cổng `3001` để dành cổng `3000` cho backend tài khoản web.
+
+```powershell
+$env:BACKEND_PORT = '3001'
+$env:BACKEND_BIND_ADDRESS = '127.0.0.1'
+docker compose up -d --build
+```
+
+Trong hai cửa sổ PowerShell khác, chạy lần lượt `npm.cmd run auth` và `npm.cmd run dev:live`. Nếu đang mở `dev:auth` ở cổng `5174`, dừng frontend đó trước. Mở [Smart Garden](http://127.0.0.1:5174/) và đăng nhập một lần bằng tài khoản web SQL Server. Backend Node.js chỉ chuyển tiếp yêu cầu thiết bị từ phiên web hợp lệ. Nó dùng tài khoản FastAPI trong `.env` và tự đăng nhập lại khi phiên FastAPI hết hạn.
+
+Kiểm tra [trạng thái thiết bị](http://127.0.0.1:3001/api/health). Cần thấy `mqtt: true`, `deviceOnline: true` và `lastSeen` cập nhật khi ESP32 gửi bản tin.
+
+## Kết nối frontend trực tiếp với FastAPI
 
 Sao chép `.env.example` thành `.env.local` tại thư mục gốc. Ví dụ khi chạy cả hai phần trên cùng máy:
 

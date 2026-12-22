@@ -4,6 +4,7 @@ import { createServer } from 'node:http';
 import { pathToFileURL } from 'node:url';
 import argon2 from 'argon2';
 import sql from 'mssql';
+import { createDeviceClient, devicePrefix, deviceTarget } from './device-api.mjs';
 
 const sessionPath = '/api/session';
 const usersPath = '/api/users';
@@ -21,7 +22,7 @@ function respond(response, status, body) {
   response.writeHead(status).end(body ? JSON.stringify(body) : undefined);
 }
 
-async function readCredentials(request, response) {
+async function readJson(request, response) {
   if (request.headers['content-type']?.split(';', 1)[0].trim().toLowerCase() !== 'application/json') {
     respond(response, 415);
     return;
@@ -39,15 +40,20 @@ async function readCredentials(request, response) {
     chunks.push(chunk);
   }
 
-  let body;
   try {
-    body = JSON.parse(Buffer.concat(chunks).toString('utf8'));
+    const body = JSON.parse(Buffer.concat(chunks).toString('utf8'));
+    if (body && typeof body === 'object' && !Array.isArray(body)) return body;
   } catch {
-    respond(response, 400);
-    return;
+    // Report invalid JSON through the same response as other invalid input.
   }
-  const username = typeof body?.username === 'string' ? body.username.trim() : '';
-  const password = body?.password;
+  respond(response, 400);
+}
+
+async function readCredentials(request, response) {
+  const body = await readJson(request, response);
+  if (!body) return;
+  const username = typeof body.username === 'string' ? body.username.trim() : '';
+  const password = body.password;
   if (!username || username.length > 128 || username.includes('\0') ||
       typeof password !== 'string' || !password || password.length > 1024) {
     respond(response, 400);
@@ -56,7 +62,7 @@ async function readCredentials(request, response) {
   return { username, password };
 }
 
-export async function createAuthServer({ findAccount, findSessionAccount, createMember, origin = localOrigin }) {
+export async function createAuthServer({ findAccount, findSessionAccount, createMember, device, origin = localOrigin }) {
   const appOrigin = new URL(origin);
   const secure = appOrigin.protocol === 'https:';
   if (origin !== appOrigin.origin ||
@@ -73,10 +79,31 @@ export async function createAuthServer({ findAccount, findSessionAccount, create
   let checksInProgress = 0;
 
   async function handle(request, response) {
+    const { method } = request;
+    const token = sessionPattern.exec(request.headers.cookie ?? '')?.[1];
+    const session = sessions.get(token);
+    if (request.url.startsWith(devicePrefix)) {
+      const target = deviceTarget(method, request.url);
+      if (!target) return respond(response, 404);
+      if (method !== 'GET' && request.headers.origin !== appOrigin.origin) return respond(response, 403);
+
+      const active = () => session?.expires > Date.now() && sessions.get(token) === session;
+      if (!active() || !await findSessionAccount(session.accountId) || !active()) return respond(response, 401);
+      if (!device) return respond(response, 503, { message: 'Chưa đặt tài khoản FastAPI trong file .env.' });
+      const body = method === 'GET' ? undefined : await readJson(request, response);
+      if (method !== 'GET' && !body) return;
+      try {
+        if (!active()) return respond(response, 401);
+        const result = await device(target, method, body, active);
+        return respond(response, result.status, result.status === 204 || result.status === 401 ? undefined : await result.json());
+      } catch {
+        return respond(response, 503, { message: 'Chưa kết nối được FastAPI bằng tài khoản đã cấu hình.' });
+      }
+    }
+
     const createUser = request.url === usersPath;
     if (!createUser && request.url !== sessionPath) return respond(response, 404);
 
-    const { method } = request;
     const allowed = createUser ? ['POST'] : ['GET', 'POST', 'DELETE'];
     if (!allowed.includes(method)) {
       response.setHeader('Allow', allowed.join(', '));
@@ -84,14 +111,12 @@ export async function createAuthServer({ findAccount, findSessionAccount, create
     }
     if (method !== 'GET' && request.headers.origin !== appOrigin.origin) return respond(response, 403);
 
-    const token = sessionPattern.exec(request.headers.cookie ?? '')?.[1];
     if (method === 'DELETE') {
       sessions.delete(token);
       response.setHeader('Set-Cookie', `${cookieName}=; Max-Age=0; ${cookieOptions}`);
       return respond(response, 204);
     }
 
-    const session = sessions.get(token);
     if (createUser || method === 'GET') {
       const account = session?.expires > Date.now() && await findSessionAccount(session.accountId);
       if (!account || sessions.get(token) !== session || session.expires <= Date.now()) {
@@ -180,6 +205,11 @@ async function main() {
     await db.request().query('SELECT TOP (0) id, username, password_hash, role FROM dbo.users');
     const server = await createAuthServer({
       origin: process.env.AUTH_ORIGIN,
+      device: process.env.ADMIN_USERNAME && process.env.ADMIN_PASSWORD ? createDeviceClient({
+        username: process.env.ADMIN_USERNAME,
+        password: process.env.ADMIN_PASSWORD,
+        origin: process.env.AUTH_ORIGIN || localOrigin,
+      }) : undefined,
       async findAccount(username) {
         const result = await db.request().input('username', sql.NVarChar(128), username)
           .query('SELECT id, username, password_hash, role FROM dbo.users WHERE username = @username');

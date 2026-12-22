@@ -67,7 +67,7 @@ try {
             throw 'Sao chep .env.server.example thanh .env.server.local va dien thong tin SQL Server.'
         }
         $errorLog = [IO.Path]::GetTempFileName()
-        $backend = Start-Process node.exe -ArgumentList '--env-file-if-exists=.env.server.local','server/auth.mjs' `
+        $backend = Start-Process node.exe -ArgumentList '--env-file-if-exists=.env','--env-file-if-exists=.env.server.local','server/auth.mjs' `
             -WorkingDirectory $projectRoot -WindowStyle Hidden -RedirectStandardError $errorLog -PassThru
         for ($i = 0; $i -lt 30 -and !$backend.HasExited -and !(Test-LocalPort 3000); $i++) {
             Start-Sleep -Milliseconds 250

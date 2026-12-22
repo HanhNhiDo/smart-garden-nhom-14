@@ -39,7 +39,7 @@ ADMIN_PASSWORD = os.getenv("ADMIN_PASSWORD", "vuon14")
 
 # Các origin frontend được phép gọi API (phân tách bằng dấu phẩy).
 ALLOWED_ORIGINS = [o.strip().rstrip("/") for o in os.getenv(
-    "ALLOWED_ORIGINS", "http://localhost:5173,http://127.0.0.1:5173").split(",") if o.strip()]
+    "ALLOWED_ORIGINS", "http://localhost:5173,http://127.0.0.1:5173,http://127.0.0.1:5174").split(",") if o.strip()]
 
 # Khi frontend và backend khác site (ví dụ Vercel + backend HTTPS riêng): COOKIE_CROSS_SITE=true
 # -> cookie SameSite=None; Secure (bắt buộc backend chạy HTTPS).

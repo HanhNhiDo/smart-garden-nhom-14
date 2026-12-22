@@ -37,10 +37,10 @@ services:
       DEVICE_ID: ${DEVICE_ID:-SG-014}
       ADMIN_USERNAME: ${ADMIN_USERNAME:-nhom14}
       ADMIN_PASSWORD: ${ADMIN_PASSWORD:-vuon14}
-      ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:-http://localhost:5173,http://127.0.0.1:5173}
+      ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:-http://localhost:5173,http://127.0.0.1:5173,http://127.0.0.1:5174}
       COOKIE_CROSS_SITE: ${COOKIE_CROSS_SITE:-false}
     ports:
-      - "3000:3000"
+      - "${BACKEND_BIND_ADDRESS:-0.0.0.0}:${BACKEND_PORT:-3000}:3000"
 
 volumes:
   dbdata:

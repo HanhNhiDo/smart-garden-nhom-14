@@ -2,7 +2,7 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { ArrowRight, Eye, EyeOff, Sprout } from 'lucide-react';
 import App from './App';
 import Plant from './Plant';
-import { apiBase, isMock } from './api';
+import { apiBase, isMock, liveMode } from './api';
 import type { SessionAccount } from './types';
 
 const demoSession = 'smart-garden.demo.session';
@@ -12,7 +12,7 @@ const demoCredentials = import.meta.env.MODE !== 'auth' && import.meta.env.VITE_
   : undefined;
 const demoAuth = isMock && demoCredentials !== undefined;
 const defaultAccount: SessionAccount = { username: 'Nhóm 14', role: 'member' };
-const sessionBase = (import.meta.env.VITE_AUTH_BASE_URL || (isMock ? '/api' : apiBase)).replace(/\/$/, '');
+const sessionBase = liveMode ? '/api' : (import.meta.env.VITE_AUTH_BASE_URL || (isMock ? '/api' : apiBase)).replace(/\/$/, '');
 
 async function authRequest(path: '/session' | '/users', method: 'GET' | 'POST' | 'DELETE', body?: object) {
   return fetch(`${sessionBase}${path}`, {
@@ -26,11 +26,17 @@ async function readSession(method: 'GET' | 'POST', body?: object): Promise<Sessi
   if (response.status === 429) throw new Error(rateLimitMessage);
   if (response.status === 401) return null;
   if (!response.ok) throw new Error('Không kết nối được với máy chủ. Bạn thử lại nhé.');
-  if (response.status === 204 || !response.headers.get('content-type')?.includes('application/json')) return defaultAccount;
+  if (response.status === 204 || !response.headers.get('content-type')?.includes('application/json')) {
+    if (liveMode) throw new Error('Phản hồi đăng nhập web không hợp lệ.');
+    return defaultAccount;
+  }
   const bodyText = await response.text();
-  if (!bodyText.trim()) return defaultAccount;
+  if (!bodyText.trim() && !liveMode) return defaultAccount;
   const account = JSON.parse(bodyText);
-  if (typeof account?.username !== 'string') return defaultAccount;
+  if (typeof account?.username !== 'string') {
+    if (liveMode) throw new Error('Phản hồi đăng nhập web không hợp lệ.');
+    return defaultAccount;
+  }
   return { username: account.username, role: account.role === 'admin' ? 'admin' : 'member' };
 }
 
