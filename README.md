@@ -6,6 +6,21 @@
 
 Repo này chứa **frontend React + TypeScript**. Các màn hình đăng nhập, tổng quan, lịch sử, cảnh báo và cài đặt đã chạy được bằng dữ liệu mô phỏng. Để điều khiển bơm thật, nhóm cần hoàn thiện firmware trên ESP32-C3 và backend. Nên nối thử **một vùng từ đầu đến cuối** trước khi lắp và kiểm tra đủ ba vùng.
 
+## Cấu trúc repo
+
+Frontend nằm ở thư mục gốc (Vercel build từ đây). Backend, firmware và công cụ nằm trong các thư mục riêng.
+
+| Đường dẫn | Nội dung | Hướng dẫn |
+|---|---|---|
+| `src/`, `index.html`, `package.json`… | Frontend React + TypeScript | README này |
+| `backend/` | API Python FastAPI + PostgreSQL + cầu nối MQTT | [backend/README.md](./backend/README.md) |
+| `firmware/smart_garden/` | Firmware ESP32 (Arduino) | [firmware/README.md](./firmware/README.md) |
+| `tools/` | Thiết bị giả lập và kiểm tra API tự động | [backend/README.md](./backend/README.md#3-thử-khi-chưa-có-board) |
+| `mosquitto/`, `docker-compose.yml` | MQTT broker và chạy toàn bộ backend bằng Docker | [backend/README.md](./backend/README.md) |
+| `API_CONTRACT.md` | Hợp đồng API web ↔ backend | |
+| `PROTOCOL.md` | Giao thức MQTT ESP32 ↔ backend | |
+| `docs/` | Tổng quan dự án, tiến độ, sơ đồ nối dây | [docs/huong-dan-e2e.md](./docs/huong-dan-e2e.md): hướng dẫn chạy từ đầu đến cuối |
+
 ## Mở giao diện để thử
 
 Cài Node.js 22 và npm. Từ thư mục gốc của repo, chạy lần lượt:
@@ -25,7 +40,7 @@ Mở địa chỉ Vite in ra, thường là [localhost:5173](http://localhost:51
 2. **Gửi số đo và trạng thái.** Mỗi bản tin cần có mã thiết bị, mã vùng và thời điểm đo. Chu kỳ báo cáo số đo dự kiến khoảng 5 phút. Gửi thay đổi trạng thái bơm, phao và khóa tưới ngay để web kịp cập nhật. Độ ẩm đất và ánh sáng dùng thang tương đối 0–100. Khi cảm biến đất lỗi, báo giá trị thiếu để backend trả `null`.
 3. **Áp dụng cấu hình theo vùng.** Ở chế độ tự động, so độ ẩm với ngưỡng của chính vùng đó. Bản mẫu dùng thời gian bật bơm 1–3 giây, chờ nước ngấm 60–600 giây và tối đa 1–3 lần bật mỗi lượt. Báo lại cấu hình đã áp dụng để backend trả kết quả cho web.
 4. **Thực hiện lệnh và phản hồi.** Nhận mã lệnh, vùng, thao tác tưới hoặc dừng và hạn thực hiện. Ưu tiên lệnh dừng. Với lệnh tưới, kiểm tra điều kiện tại thiết bị, chạy tối đa một bơm rồi báo lúc bắt đầu, lúc dừng hoặc lý do từ chối.
-5. **Kiểm tra khi có sự cố.** Khi khởi động, cả ba bơm phải tắt và chờ nhấn nút ARM trên thiết bị. Phao báo cạn hoặc đứt dây phải làm bơm dừng và khóa tưới. Khi mất Wi-Fi, bộ đếm trên board vẫn phải dừng bơm đúng hạn. Sau khi cấp điện lại, bỏ lệnh cũ.
+5. **Kiểm tra khi có sự cố.** Khi khởi động, cả ba bơm phải tắt. Công tắc AUTO trên thiết bị chỉ bật/tắt tự tưới, tưới tay vẫn chạy khi công tắc tắt. Cảm biến mực nước báo cạn hoặc đứt dây phải làm bơm dừng và chặn mọi lần bơm. Khi mất Wi-Fi, bộ đếm trên board vẫn phải dừng bơm đúng hạn. Sau khi cấp điện lại, bỏ lệnh cũ.
 
 **Bàn giao cho bạn làm backend:** bảng ánh xạ vùng với cảm biến và bơm, một bản tin số đo thật, một cặp lệnh–phản hồi thành công và một ví dụ lệnh bị từ chối. Hai bên cần chốt giao thức ESP32 ↔ backend, địa chỉ kết nối và định dạng bản tin. API dưới đây dành cho kết nối **web ↔ backend**.
 
@@ -36,7 +51,7 @@ Backend nhận số đo từ ESP32, lưu lịch sử, chuyển lệnh từ web �
 | Chức năng | API frontend đang gọi | Việc backend cần hoàn thành |
 |---|---|---|
 | Đăng nhập | `POST /session`, `GET /session`, `DELETE /session` | Kiểm tra tài khoản, cấp cookie phiên HttpOnly, trả 401 khi phiên hết hạn và thu hồi phiên khi đăng xuất. |
-| Tổng quan | `GET /garden` | Trả đủ ba vùng, số đo môi trường, trạng thái bơm, ARM, phao, cảnh báo và nhật ký. Lấy `lastSeen` từ lần liên lạc gần nhất của thiết bị. |
+| Tổng quan | `GET /garden` | Trả đủ ba vùng, số đo môi trường, trạng thái bơm, công tắc AUTO (`armed`), mực nước, cảnh báo và nhật ký. Lấy `lastSeen` từ lần liên lạc gần nhất của thiết bị. |
 | Lịch sử và CSV | `GET /readings` | Lọc theo vùng và khoảng thời gian. Lưu thời gian UTC, trả tối đa 360 điểm theo yêu cầu của web. Khi gộp số liệu, dùng cùng mốc thời gian cho cả ba vùng. |
 | Tưới và dừng | `POST /commands`, `GET /commands/:id` | Chống gửi trùng theo `requestId`, kiểm tra `expiresAt` và lưu kết quả. Khi vừa nhận yêu cầu, trả `pending`. Chỉ báo `running` hoặc `completed` sau phản hồi tương ứng từ board. |
 | Cài đặt vùng | `PUT /zones/:id/config` | Lưu tên vùng, cây, vị trí và cấu hình tưới. Chờ board xác nhận áp dụng thông số tưới rồi mới trả thành công. |
@@ -63,8 +78,8 @@ Khởi động lại Vite và đăng nhập bằng tài khoản do backend cấp
 | Đặt ngưỡng mới cho vùng 2 rồi tải lại trang | Web và board giữ đúng ngưỡng mới. Cấu hình hai vùng còn lại giữ giá trị ban đầu. |
 | Gửi lệnh tưới một vùng, sau đó yêu cầu tưới vùng khác | Mục tiêu nhận xác nhận từ thiết bị trong 5 giây khi mạng ổn định. Chỉ một bơm chạy. Kiểm tra cả nút dừng và thời điểm bơm thực sự tắt. |
 | Thử tưới tự động với đất dưới ngưỡng | Board tưới đúng vùng, chờ nước ngấm rồi đo lại và tuân thủ giới hạn của lượt tưới. |
-| Hạ phao hoặc rút dây phao khi đang tưới | Mục tiêu bơm dừng trong 1 giây tại board. Web hiển thị cảnh báo. Sau khi thêm nước và ARM lại, sự cố đã kết thúc vẫn còn trong lịch sử. |
-| Ngắt Wi-Fi rồi cấp nguồn lại | Bơm dừng đúng hạn khi mất mạng. Sau khi khởi động lại, bơm chờ ARM và lệnh cũ không chạy lại. |
+| Nhấc cảm biến mực nước hoặc rút dây khi đang tưới | Bơm dừng tại board sau khoảng 6 giây (3 lần đọc). Web hiển thị cảnh báo. Sau khi thêm nước, sự cố đã kết thúc vẫn còn trong lịch sử. |
+| Ngắt Wi-Fi rồi cấp nguồn lại | Bơm dừng đúng hạn khi mất mạng. Sau khi khởi động lại, bơm tắt và lệnh cũ không chạy lại. |
 
 Các phép thử trên cần ghi kết quả thực tế khi có thiết bị. Để kiểm tra riêng frontend, chạy:
 
