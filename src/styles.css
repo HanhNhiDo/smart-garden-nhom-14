@@ -228,7 +228,6 @@ button svg, .nav-item svg { flex-shrink: 0; }
 .signin-secret input { padding-right:48px; }
 .signin-secret button { position:absolute; top:6px; right:6px; }
 .signin-submit { width:100%; margin-top:24px; min-height:46px; justify-content:space-between; border-radius:9px; }
-.demo-account { margin:20px 0 0; padding-top:16px; border-top:1px solid var(--line); color:var(--ink-secondary); font-size:var(--label); line-height:1.6; }
 @media(max-width:650px) {
   .signin-page { padding:16px; }
   .signin-card { max-width:440px; grid-template-columns:1fr; border-radius:20px; }
@@ -238,9 +237,15 @@ button svg, .nav-item svg { flex-shrink: 0; }
   .signin-form-panel { padding:24px 16px; }
   .signin-card h1 { margin-bottom:18px; }
 }
-.signout { margin-left:auto; font-size:var(--label); color:var(--green); padding:6px; }
-.profile { flex-wrap:wrap; }
-.profile { display:grid; grid-template-columns:32px 1fr 40px; align-items:center; gap:10px; }
-.signout { display:grid; place-items:center; width:40px; height:40px; margin:0; padding:0; border-radius:10px; color:#436450; background:#f1f5ee; }
-.signout:hover,.signout:focus-visible { background:#e2ecdf; color:#214b33; }
+.account-menu { position:relative; flex-shrink:0; }
+.account-menu > .user-avatar { display:grid; width:40px; height:40px; list-style:none; cursor:pointer; font-size:var(--label); }
+.account-menu > summary::-webkit-details-marker { display:none; }
+.account-menu > summary:hover, .account-menu[open] > summary { background:#dfe9dc; color:var(--green); }
+.account-menu > summary:focus-visible { outline:3px solid #8ab697; outline-offset:3px; }
+.account-menu-panel { position:absolute; right:0; top:calc(100% + 8px); z-index:55; width:220px; max-width:calc(100vw - 32px); padding:6px; border:1px solid var(--line); border-radius:12px; background:white; box-shadow:0 10px 30px #243d3224; }
+.account-menu-identity { padding:8px 10px; border-bottom:1px solid var(--line); margin-bottom:4px; overflow-wrap:anywhere; }
+.account-menu-identity small { display:block; color:var(--muted); margin-top:2px; }
+.account-menu-panel button { display:flex; align-items:center; gap:8px; width:100%; min-height:40px; border-radius:7px; padding:7px 10px; text-align:left; }
+.account-menu-panel button:hover { background:#edf3e7; }
+.account-menu-panel button svg { flex-shrink:0; }
 .demo-strip { justify-content:flex-end; padding:0; border:0; background:transparent; } .demo-strip button { color:var(--green); min-height:36px; }

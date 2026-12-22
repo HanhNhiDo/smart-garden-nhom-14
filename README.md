@@ -4,7 +4,7 @@
 
 Ứng dụng web tiếng Việt để theo dõi và tưới ba vùng trồng. Mỗi vùng có một cảm biến độ ẩm đất, một bơm và ngưỡng tưới riêng. Cả vườn dùng chung cảm biến nhiệt độ, độ ẩm không khí, ánh sáng và phao báo cạn nước.
 
-Repo này chứa **frontend React + TypeScript**. Các màn hình đăng nhập, tổng quan, lịch sử, cảnh báo và cài đặt đã chạy được bằng dữ liệu mô phỏng. Để điều khiển bơm thật, nhóm cần hoàn thiện firmware trên ESP32-C3 và backend. Nên nối thử **một vùng từ đầu đến cuối** trước khi lắp và kiểm tra đủ ba vùng.
+Repo này chứa **frontend React + TypeScript** và backend đăng nhập dùng SQL Server. Các màn hình tổng quan, lịch sử, cảnh báo và cài đặt đã chạy được bằng dữ liệu mô phỏng. Để điều khiển bơm thật, nhóm cần hoàn thiện firmware trên ESP32-C3 và backend quản lý thiết bị. Nên nối thử **một vùng từ đầu đến cuối** trước khi lắp và kiểm tra đủ ba vùng.
 
 ## Cấu trúc repo
 
@@ -33,6 +33,28 @@ npm run dev
 Mở địa chỉ Vite in ra, thường là [localhost:5173](http://localhost:5173). Đăng nhập bản demo bằng tài khoản **nhom14**, mật khẩu **vuon14**. Để mở trên điện thoại, kết nối cùng Wi-Fi với máy tính rồi dùng địa chỉ **Network** do Vite hiển thị.
 
 Ở trang **Tổng quan**, chọn **Chỉnh ngưỡng** trên một vùng để đổi loại cây, vị trí, chế độ và ngưỡng tưới. Chọn **Thử tình huống → Bình cạn nước** để xem khi nào nút tưới bị khóa. Chuyển lại trạng thái bình thường rồi mở **Cảnh báo → Lịch sử cảnh báo** để xem thời điểm sự cố kết thúc. Các thao tác này chạy trên trình duyệt trong chế độ mô phỏng.
+
+## Đăng nhập bằng SQL Server trên máy Windows
+
+Chạy [schema SQL Server](./server/sqlserver-schema.sql) bằng tài khoản quản trị để tạo database `smart_garden` và bảng `dbo.users`. Tạo một tài khoản kết nối SQL Server riêng cho backend và cấp quyền `SELECT`, `INSERT` trên bảng này. Tài khoản web trong `dbo.users` dùng bản băm mật khẩu Argon2id.
+
+Nếu chưa có `.env.server.local`, sao chép file mẫu ở thư mục gốc.
+
+```powershell
+Copy-Item .env.server.example .env.server.local
+```
+
+Điền `MSSQL_PASSWORD` và địa chỉ máy chủ trong `.env.server.local`. Git bỏ qua file này để chỉ file mẫu được đưa lên GitHub. Chỉ bỏ comment dòng `MSSQL_TRUST_SERVER_CERTIFICATE=true` khi kết nối tới SQL Server dùng chứng chỉ tự ký trên chính máy đang chạy backend. Với máy chủ SQL Server khác, dùng chứng chỉ TLS đáng tin cậy.
+
+Với Node.js 22 trở lên và SQL Server đã sẵn sàng, chạy lệnh dưới đây trong PowerShell để cài thư viện khi cần và khởi động frontend cùng backend.
+
+```powershell
+powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\scripts\run-project.ps1
+```
+
+Mở [Smart Garden](http://127.0.0.1:5174/) và dùng tài khoản web đã được cấp trong SQL Server. Bấm avatar để đăng xuất. Quản trị viên có thể chọn **Thêm tài khoản mới** để cấp tài khoản thành viên. Giữ cửa sổ chạy và nhấn Ctrl+C để dừng. Nếu muốn chạy hai phần riêng, chạy `npm.cmd ci` lần đầu, rồi dùng `npm.cmd run auth` cho backend và `npm.cmd run dev:auth` cho frontend. Backend nghe trên `127.0.0.1:3000`. Dữ liệu vườn vẫn được mô phỏng. Phiên đăng nhập hết hạn sau 8 giờ hoặc khi backend khởi động lại.
+
+Khi triển khai qua HTTPS, đặt `VITE_AUTH_MODE=api` lúc build và đặt `AUTH_ORIGIN` bằng origin HTTPS của web lúc chạy backend. Chuyển tiếp `/api/session` và `/api/users` từ cùng origin về backend.
 
 ## Phần việc của nhóm phần cứng và firmware
 

@@ -1,4 +1,5 @@
 export type Scenario = 'normal' | 'empty' | 'offline' | 'locked' | 'sensor' | 'failure';
+export type SessionAccount = { username: string; role: 'admin' | 'member' };
 export type Zone = { id: number; name: string; plant: string; location?: string; moisture: number | null; threshold: number; mode: 'auto' | 'manual'; pump: 'idle' | 'running'; lastWatered: string | null; pulseSeconds: number; soakSeconds: number; maxPulses: number };
 export type Reading = { timestamp: string; zoneId: number; moisture: number | null; temperature: number; humidity: number; light: number };
 export type GardenAlert = { id: string; severity: 'warning' | 'critical' | 'info'; title: string; description: string; timestamp: string; acknowledged: boolean; resolvedAt?: string | null; condition?: string };
