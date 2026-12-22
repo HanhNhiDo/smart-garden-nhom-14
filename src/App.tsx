@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { FormEvent, ReactNode } from 'react';
-import { Activity as ActivityIcon, ArrowDownToLine, ArrowRight, Bell, Check, ChevronLeft, ChevronRight, CircleHelp, Clock3, Droplets, History, LayoutDashboard, LogOut, LoaderCircle, Menu, MoreHorizontal, Radio, RefreshCw, Settings2, ShieldCheck, SlidersHorizontal, Sprout, Square, TriangleAlert, Wifi, WifiOff, X } from 'lucide-react';
+import { Activity as ActivityIcon, ArrowDownToLine, ArrowRight, Bell, Check, ChevronLeft, ChevronRight, CircleHelp, Clock3, Droplets, History, LayoutDashboard, LogOut, LoaderCircle, Menu, MoreHorizontal, Radio, RefreshCw, Settings2, ShieldCheck, SlidersHorizontal, Sprout, Square, TriangleAlert, UserPlus, Wifi, WifiOff, X } from 'lucide-react';
 import { Area, CartesianGrid, ComposedChart, Legend, Line, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { api, blockedReason, formatTime, isMock, mockApi, zoneConfig } from './api';
-import type { Command, Garden, Reading, Scenario, Zone, ZoneConfig } from './types';
+import type { Command, Garden, Reading, Scenario, SessionAccount, Zone, ZoneConfig } from './types';
 import Plant from './Plant';
 import AlertCenter from './AlertCenter';
 import GardenOverview from './GardenOverview';
@@ -19,6 +19,48 @@ function Modal({ title, children, close }: { title: string; children: ReactNode;
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => { ref.current?.showModal(); }, []);
   return <dialog ref={ref} onCancel={close} onClick={e => { if (e.target === ref.current) close(); }} aria-labelledby="modal-title"><div className="modal-heading"><h2 id="modal-title">{title}</h2><button className="icon-btn" onClick={close} aria-label="Đóng"><X size={20} /></button></div>{children}</dialog>;
+}
+
+function AccountForm({ create, close, saved }: {
+  create(username: string, password: string): Promise<void>;
+  close(): void;
+  saved(username: string): void;
+}) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (busy) return;
+    const fields = new FormData(event.currentTarget);
+    const username = String(fields.get('username') ?? '').trim();
+    const password = String(fields.get('password') ?? '');
+    if (!username) { setError('Nhập tên đăng nhập.'); return; }
+    if ([...password].length < 8) { setError('Mật khẩu cần ít nhất 8 ký tự.'); return; }
+    if (password !== fields.get('confirmation')) { setError('Hai mật khẩu chưa khớp.'); return; }
+
+    setBusy(true);
+    setError('');
+    try {
+      await create(username, password);
+      saved(username);
+    } catch (cause) {
+      setError(errorMessage(cause));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return <form className="config-form" onSubmit={submit}>
+    <label>Tên đăng nhập<input name="username" autoComplete="username" autoCapitalize="none" maxLength={128} required /></label>
+    <label>Mật khẩu<input name="password" type="password" autoComplete="new-password" minLength={8} maxLength={1024} required /><small>Ít nhất 8 ký tự</small></label>
+    <label>Nhập lại mật khẩu<input name="confirmation" type="password" autoComplete="new-password" maxLength={1024} required /></label>
+    {error && <p className="error" role="alert">{error}</p>}
+    <div className="modal-actions">
+      <button type="button" className="btn secondary" disabled={busy} onClick={close}>Hủy</button>
+      <button className="btn primary" disabled={busy}>{busy ? 'Đang tạo…' : 'Tạo tài khoản'}</button>
+    </div>
+  </form>;
 }
 
 function ZoneChoice({ label, value, options, onChange }: {
@@ -97,11 +139,17 @@ function HistoryPanel({ full, garden, initialZone = 'all' }: { full?: boolean; g
   </section>;
 }
 
-export default function App({ onSignOut }: { onSignOut(): Promise<void> }) {
+export default function App({ account, onSignOut, onCreateAccount }: {
+  account: SessionAccount;
+  onSignOut(): Promise<void>;
+  onCreateAccount?(username: string, password: string): Promise<void>;
+}) {
   const initialPage = () => pages.find(p => p.id === window.location.hash.slice(1))?.id || 'overview';
   const [page, setPage] = useState<Page>(initialPage), [garden, setGarden] = useState<Garden | null>(null), [error, setError] = useState(''), [refreshing, setRefreshing] = useState(false);
   const [configZone, setConfigZone] = useState<Zone | null>(null), [waterZone, setWaterZone] = useState<Zone | null>(null), [command, setCommand] = useState<Command | null>(null), [sending, setSending] = useState(false), [toast, setToast] = useState('');
   const [scenario, setScenario] = useState<Scenario>('normal'), [demoOpen, setDemoOpen] = useState(false), [mobileOpen, setMobileOpen] = useState(false), [help, setHelp] = useState(false), [historyZone, setHistoryZone] = useState('all');
+  const [accountFormOpen, setAccountFormOpen] = useState(false);
+  const accountMenu = useRef<HTMLDetailsElement>(null);
   const sendLock = useRef(false);
   const refresh = useCallback(async () => { try { const data = await api.getGarden(); setGarden(data); setError(''); } catch (e) { setError(errorMessage(e)); } }, []);
   useEffect(() => { void refresh(); const timer = setInterval(() => void refresh(), 3000); return () => clearInterval(timer); }, [refresh]);
@@ -133,8 +181,29 @@ export default function App({ onSignOut }: { onSignOut(): Promise<void> }) {
   const ack = async (id: string) => { try { await api.acknowledgeAlert(id); await refresh(); setToast('Đã đọc cảnh báo.'); } catch (e) { setToast(errorMessage(e)); } };
   return <div className="app-shell">
     {mobileOpen && <button className="sidebar-overlay" aria-label="Đóng menu" onClick={() => setMobileOpen(false)} />}
-    <aside className={`sidebar ${mobileOpen ? 'open' : ''}`}><a className="brand" href="#overview" onClick={() => navigate('overview')}><span className="brand-icon"><Sprout size={26} /></span><span>smart<span className="brand-light">garden</span></span></a><div className="garden-identity"><strong>Vườn nhóm 14</strong>{garden && <span>{garden.zones.length} vùng tưới</span>}</div><nav aria-label="Điều hướng chính">{pages.map(p => <a href={`#${p.id}`} key={p.id} className={page === p.id ? 'nav-item active' : 'nav-item'} aria-current={page === p.id ? 'page' : undefined} onClick={() => navigate(p.id)}><p.icon size={19} /><span>{p.label}</span>{p.id === 'alerts' && activeAlerts.length > 0 && <span className="nav-count">{activeAlerts.length}</span>}</a>)}<button className="nav-item help-nav" onClick={() => { setMobileOpen(false); setHelp(true); }}><CircleHelp size={19} />Hướng dẫn sử dụng</button></nav><div className="sidebar-bottom"><div className="profile"><span>N14</span><div><b>Nhóm 14</b></div><button className="signout" aria-label="Đăng xuất" title="Đăng xuất" onClick={() => void onSignOut().catch(() => setToast('Chưa đăng xuất được. Vui lòng thử lại.'))}><LogOut size={18} aria-hidden="true" /></button></div></div></aside>
-    <div className="workspace"><header className="topbar"><div className="breadcrumb"><button className="icon-btn mobile-menu" onClick={() => setMobileOpen(true)} aria-label="Mở menu"><Menu size={21} /></button><span>Smart Garden</span><ChevronRight size={14} /><b>{pages.find(p => p.id === page)?.label}</b></div><div className="topbar-right"><span className={`connection ${available ? '' : 'disconnected'}`}>{available ? <Wifi size={14} /> : <WifiOff size={14} />}{available ? 'Đã kết nối thiết bị' : 'Chưa kết nối thiết bị'}</span><button className="notification icon-btn" aria-label={`Cảnh báo: ${activeAlerts.length} chưa xem`} onClick={() => navigate('alerts')}><Bell size={19} />{activeAlerts.length > 0 && <i />}</button><span className="user-avatar">14</span></div></header>
+    <aside className={`sidebar ${mobileOpen ? 'open' : ''}`}><a className="brand" href="#overview" onClick={() => navigate('overview')}><span className="brand-icon"><Sprout size={26} /></span><span>smart<span className="brand-light">garden</span></span></a><div className="garden-identity"><strong>Vườn nhóm 14</strong>{garden && <span>{garden.zones.length} vùng tưới</span>}</div><nav aria-label="Điều hướng chính">{pages.map(p => <a href={`#${p.id}`} key={p.id} className={page === p.id ? 'nav-item active' : 'nav-item'} aria-current={page === p.id ? 'page' : undefined} onClick={() => navigate(p.id)}><p.icon size={19} /><span>{p.label}</span>{p.id === 'alerts' && activeAlerts.length > 0 && <span className="nav-count">{activeAlerts.length}</span>}</a>)}<button className="nav-item help-nav" onClick={() => { setMobileOpen(false); setHelp(true); }}><CircleHelp size={19} />Hướng dẫn sử dụng</button></nav><div className="sidebar-bottom"><div className="profile"><span>N14</span><div><b>Nhóm 14</b></div></div></div></aside>
+    <div className="workspace"><header className="topbar"><div className="breadcrumb"><button className="icon-btn mobile-menu" onClick={() => setMobileOpen(true)} aria-label="Mở menu"><Menu size={21} /></button><span>Smart Garden</span><ChevronRight size={14} /><b>{pages.find(p => p.id === page)?.label}</b></div><div className="topbar-right"><span className={`connection ${available ? '' : 'disconnected'}`}>{available ? <Wifi size={14} /> : <WifiOff size={14} />}{available ? 'Đã kết nối thiết bị' : 'Chưa kết nối thiết bị'}</span><button className="notification icon-btn" aria-label={`Cảnh báo: ${activeAlerts.length} chưa xem`} onClick={() => navigate('alerts')}><Bell size={19} />{activeAlerts.length > 0 && <i />}</button>
+      <details className="account-menu" ref={accountMenu}
+        onBlur={e => { if (!e.currentTarget.contains(e.relatedTarget)) e.currentTarget.open = false; }}
+        onKeyDown={e => {
+          if (e.key !== 'Escape' || !e.currentTarget.open) return;
+          e.currentTarget.open = false;
+          e.currentTarget.querySelector('summary')?.focus();
+        }}>
+        <summary className="user-avatar" aria-label="Tài khoản">{account.username === 'Nhóm 14' ? '14' : [...account.username].slice(0, 2).join('').toUpperCase()}</summary>
+        <div className="account-menu-panel">
+          <div className="account-menu-identity"><b>{account.username}</b><small>{account.role === 'admin' ? 'Quản trị viên' : 'Thành viên'}</small></div>
+          {onCreateAccount && <button type="button" onClick={() => {
+            if (accountMenu.current) accountMenu.current.open = false;
+            setAccountFormOpen(true);
+          }}><UserPlus size={17} /> Thêm tài khoản mới</button>}
+          <button type="button" onClick={() => {
+            if (accountMenu.current) accountMenu.current.open = false;
+            void onSignOut().catch(() => setToast('Chưa đăng xuất được. Vui lòng thử lại.'));
+          }}><LogOut size={17} /> Đăng xuất</button>
+        </div>
+      </details>
+    </div></header>
       <main><div className="page-heading"><div><h1>{page === 'overview' ? 'Khu vườn của bạn' : page === 'history' ? 'Lịch sử theo dõi' : page === 'alerts' ? 'Cảnh báo' : 'Cài đặt khu vườn'}</h1><p className="page-subtitle">{page === 'overview' ? 'Theo dõi độ ẩm đất và điều khiển tưới cho từng vùng.' : page === 'history' ? 'Xem lại số liệu cảm biến và các lần tưới.' : page === 'alerts' ? 'Theo dõi các cảnh báo và sự cố cần xử lý.' : 'Đặt ngưỡng độ ẩm và chọn chế độ tưới cho từng vùng.'}</p></div><div className="heading-actions"><span className="date-label">{dateLabel()}</span><button className="btn secondary compact" disabled={refreshing} onClick={async () => { setRefreshing(true); await refresh(); setRefreshing(false); }}><RefreshCw size={15} className={refreshing ? 'spin' : ''} /> Làm mới</button></div></div>
       {isMock && <div className="demo-strip"><button onClick={() => setDemoOpen(!demoOpen)} aria-expanded={demoOpen}><SlidersHorizontal size={15} /> Thử tình huống <ChevronRight size={14} className={demoOpen ? 'rotate' : ''} /></button></div>}
       {demoOpen && isMock && <div className="demo-options"><label>Tình huống kiểm thử<select value={scenario} onChange={async e => { const s = e.target.value as Scenario; setScenario(s); mockApi.setScenario(s); await refresh(); }}><option value="normal">Hoạt động bình thường</option><option value="empty">Bình cạn nước</option><option value="offline">Mất kết nối</option><option value="locked">Chưa mở khóa tưới</option><option value="sensor">Lỗi cảm biến vùng 3</option><option value="failure">Lệnh tưới thất bại</option></select></label></div>}
@@ -160,6 +229,12 @@ export default function App({ onSignOut }: { onSignOut(): Promise<void> }) {
       </main>
     </div>
     {toast && <div className="toast" role="status"><Bell size={18} /><span>{toast}</span><button aria-label="Đóng thông báo" onClick={() => setToast('')}><X size={17} /></button></div>}
+    {accountFormOpen && onCreateAccount && <Modal title="Thêm tài khoản mới" close={() => setAccountFormOpen(false)}>
+      <AccountForm create={onCreateAccount} close={() => setAccountFormOpen(false)} saved={username => {
+        setAccountFormOpen(false);
+        setToast(`Đã tạo tài khoản ${username}.`);
+      }} />
+    </Modal>}
     {configZone && <Modal title={`Cấu hình vùng ${configZone.id}`} close={() => setConfigZone(null)}><ConfigForm zone={configZone} close={() => setConfigZone(null)} saved={async () => { await refresh(); setToast('Đã lưu cài đặt.'); }} /></Modal>}
     {waterZone && garden && <Modal title={`Tưới vùng ${waterZone.id}?`} close={() => { if (!sending) setWaterZone(null); }}><div className="water-confirm"><p><strong>{waterZone.plant}</strong>{waterZone.location && ` · ${waterZone.location}`}</p><p>Thời gian tưới: {waterZone.pulseSeconds} giây.</p>{blockedReason(garden, waterZone.id) && <p className="error">{blockedReason(garden, waterZone.id)}</p>}<div className="modal-actions"><button className="btn secondary" onClick={() => setWaterZone(null)} disabled={sending}>Hủy</button><button className="btn primary" disabled={sending || pending || !!error || !!blockedReason(garden, waterZone.id)} onClick={() => void send(waterZone.id, 'water')}>{sending ? <LoaderCircle className="spin" size={16} /> : <Droplets size={16} />} Bắt đầu tưới</button></div></div></Modal>}
     {help && <Modal title="Hướng dẫn sử dụng" close={() => setHelp(false)}><div className="help-content"><p>Smart Garden giúp bạn theo dõi và tưới ba vùng trồng. Mỗi vùng có cảm biến độ ẩm đất và bơm riêng. Chỉ một vùng được tưới tại một thời điểm.</p><h3>Cách tưới cây</h3><p>Trước khi tưới, kiểm tra kết nối và nước trong bình, sau đó nhấn nút ARM trên thiết bị nếu chưa mở khóa. Chọn “Tưới ngay” ở vùng cần tưới. Để tưới tự động, chọn chế độ và đặt ngưỡng độ ẩm trong Cài đặt.</p><h3>Cách đọc số liệu</h3><p>Chỉ số ẩm đất và ánh sáng nằm trong khoảng 0–100 để so sánh, không phải phép đo chính xác. Phao chỉ cho biết bình còn đủ nước hay đã cạn.</p><h3>Khi không tưới được</h3><p>Kiểm tra nguồn điện, Wi-Fi, nước trong bình và dây cảm biến. Sau khi xử lý lỗi cạn nước hoặc khởi động lại thiết bị, nhấn nút ARM để cho phép tưới trở lại.</p><button className="btn primary" onClick={() => setHelp(false)}>Đã hiểu <Check size={16} /></button></div></Modal>}
