@@ -16,12 +16,14 @@ const maxConcurrentChecks = 4;
 const maxBodyBytes = 4096;
 const passwordHashOptions = { type: argon2.argon2id, memoryCost: 19456, timeCost: 2, parallelism: 1 };
 
+// Gửi phản hồi JSON hoặc phản hồi rỗng cho frontend.
 function respond(response, status, body) {
   response.setHeader('Cache-Control', 'no-store');
   if (body) response.setHeader('Content-Type', 'application/json');
   response.writeHead(status).end(body ? JSON.stringify(body) : undefined);
 }
 
+// Đọc nội dung yêu cầu trước khi xử lý đăng nhập hoặc tạo tài khoản.
 async function readJson(request, response) {
   if (request.headers['content-type']?.split(';', 1)[0].trim().toLowerCase() !== 'application/json') {
     respond(response, 415);
@@ -49,6 +51,7 @@ async function readJson(request, response) {
   respond(response, 400);
 }
 
+// Lấy và kiểm tra định dạng thông tin tài khoản từ biểu mẫu.
 async function readCredentials(request, response) {
   const body = await readJson(request, response);
   if (!body) return;
@@ -62,6 +65,7 @@ async function readCredentials(request, response) {
   return { username, password };
 }
 
+// Quản lý phiên web, tạo tài khoản và chuyển tiếp yêu cầu thiết bị.
 export async function createAuthServer({ findAccount, findSessionAccount, createMember, device, origin = localOrigin }) {
   const appOrigin = new URL(origin);
   const secure = appOrigin.protocol === 'https:';
@@ -78,6 +82,7 @@ export async function createAuthServer({ findAccount, findSessionAccount, create
   const attempts = [];
   let checksInProgress = 0;
 
+  // Điều phối yêu cầu đăng nhập, quản lý phiên và tạo tài khoản.
   async function handle(request, response) {
     const { method } = request;
     const token = sessionPattern.exec(request.headers.cookie ?? '')?.[1];
@@ -176,6 +181,7 @@ export async function createAuthServer({ findAccount, findSessionAccount, create
   return server;
 }
 
+// Kết nối SQL Server, chuẩn bị truy vấn tài khoản và mở API đăng nhập.
 async function main() {
   const { MSSQL_HOST, MSSQL_DATABASE, MSSQL_USER, MSSQL_PASSWORD } = process.env;
   if (!MSSQL_HOST || !MSSQL_DATABASE || !MSSQL_USER || !MSSQL_PASSWORD) {
@@ -210,16 +216,19 @@ async function main() {
         password: process.env.ADMIN_PASSWORD,
         origin: process.env.AUTH_ORIGIN || localOrigin,
       }) : undefined,
+      // Lấy dữ liệu tài khoản để đối chiếu mật khẩu khi đăng nhập.
       async findAccount(username) {
         const result = await db.request().input('username', sql.NVarChar(128), username)
           .query('SELECT id, username, password_hash, role FROM dbo.users WHERE username = @username');
         return result.recordset[0];
       },
+      // Đọc lại tài khoản và vai trò khi kiểm tra phiên hiện tại.
       async findSessionAccount(id) {
         const result = await db.request().input('id', sql.BigInt, id)
           .query('SELECT username, role FROM dbo.users WHERE id = @id');
         return result.recordset[0];
       },
+      // Tạo tài khoản thành viên khi người yêu cầu vẫn có quyền quản trị.
       async createMember(adminId, username, hash) {
         try {
           const result = await db.request().input('adminId', sql.BigInt, adminId)

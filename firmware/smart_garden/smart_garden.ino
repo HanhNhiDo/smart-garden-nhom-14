@@ -102,22 +102,27 @@ bool stateDirty = true;
 
 // ============================================================ tiện ích
 
+// Kiểm tra board đã có giờ để gửi dữ liệu hoặc kết nối TLS.
 bool timeSynced() { return time(nullptr) > 1700000000; }
 
+// Lấy thời gian theo mili giây để gắn vào bản tin.
 uint64_t epochMs() {
   struct timeval tv;
   gettimeofday(&tv, nullptr);
   return (uint64_t)tv.tv_sec * 1000ULL + tv.tv_usec / 1000;
 }
 
+// Điều khiển relay theo mức kích của từng vùng.
 void relayWrite(int z, bool on) {
   digitalWrite(RELAY_PINS[z], on ? RELAY_ON_LEVEL[z] : !RELAY_ON_LEVEL[z]);
 }
 
+// Tắt toàn bộ relay khi cần đưa bơm về trạng thái an toàn.
 void allRelaysOff() {
   for (int z = 0; z < 3; z++) relayWrite(z, false);
 }
 
+// Đóng gói và gửi JSON lên topic MQTT của thiết bị.
 bool publishJson(const char *sub, JsonDocument &doc, bool retain = false) {
   if (!mqtt.connected()) return false;
   String out;
@@ -125,6 +130,7 @@ bool publishJson(const char *sub, JsonDocument &doc, bool retain = false) {
   return mqtt.publish((topicBase + sub).c_str(), out.c_str(), retain);
 }
 
+// Báo sự kiện để backend ghi nhật ký.
 void sendEvent(int zone, const char *status, const String &message) {
   Serial.printf("[event] vung %d %s: %s\n", zone, status, message.c_str());
   JsonDocument doc;
@@ -135,6 +141,7 @@ void sendEvent(int zone, const char *status, const String &message) {
   publishJson("event", doc);
 }
 
+// Báo tiến độ hoặc kết quả lệnh tưới về backend.
 void sendCmdAck(const String &id, const char *status, const String &message = "", float seconds = -1) {
   if (id.length() == 0) return;
   Serial.printf("[ack] %s %s %s\n", id.c_str(), status, message.c_str());
@@ -146,6 +153,7 @@ void sendCmdAck(const String &id, const char *status, const String &message = ""
   publishJson("cmd/ack", doc);
 }
 
+// Đóng gói cấu hình một vùng cho bản tin MQTT.
 void cfgToJson(int z, JsonObject o) {
   o["id"] = z + 1;
   o["threshold"] = cfg[z].threshold;
@@ -155,6 +163,7 @@ void cfgToJson(int z, JsonObject o) {
   o["maxPulses"] = cfg[z].maxPulses;
 }
 
+// Đồng bộ công tắc AUTO, mực nước, bơm và cấu hình lên backend.
 void sendState() {
   JsonDocument doc;
   doc["ts"] = timeSynced() ? epochMs() : 0;
@@ -174,12 +183,14 @@ void sendState() {
 
 // ============================================================ cấu hình (NVS)
 
+// Kiểm tra thông số tưới trước khi áp dụng lên board.
 bool validCfg(int threshold, const char *mode, int pulse, int soak, int maxP) {
   return threshold >= 0 && threshold <= 100 && mode &&
          (strcmp(mode, "auto") == 0 || strcmp(mode, "manual") == 0) &&
          pulse >= 1 && pulse <= 3 && soak >= 60 && soak <= 600 && maxP >= 1 && maxP <= 3;
 }
 
+// Nạp cấu hình đã lưu hoặc dùng mặc định khi chưa có dữ liệu.
 void loadConfig() {
   prefs.begin("sg", true);
   for (int z = 0; z < 3; z++) {
@@ -196,6 +207,7 @@ void loadConfig() {
   prefs.end();
 }
 
+// Lưu cấu hình vùng vào flash để dùng lại sau khi khởi động.
 void saveConfig(int z) {
   prefs.begin("sg", false);
   String key = "z" + String(z + 1);
@@ -205,6 +217,7 @@ void saveConfig(int z) {
 
 // ============================================================ cảm biến
 
+// Lọc nhiễu ADC bằng trung vị của năm lần đọc.
 int readMedian5(int pin) {
   int v[5];
   for (int i = 0; i < 5; i++) { v[i] = analogRead(pin); delayMicroseconds(300); }
@@ -212,6 +225,7 @@ int readMedian5(int pin) {
   return v[2];
 }
 
+// Đo độ ẩm từng vùng và chuẩn hóa về thang 0–100.
 void readSoil() {
   for (int z = 0; z < 3; z++) {
     int raw = readMedian5(SOIL_PINS[z]);
@@ -228,6 +242,7 @@ void readSoil() {
 
 void stopPump(const char *why, bool aborted);
 
+// Đọc mực nước và cập nhật điều kiện chặn bơm khi cạn.
 void readWater() {
   digitalWrite(WATER_PWR_PIN, HIGH);   // chỉ cấp điện lúc đo để chống ăn mòn
   delay(10);
@@ -256,6 +271,7 @@ float luxToRelative(float lux) {
   return r > 100 ? 100 : r;
 }
 
+// Đọc nhiệt độ, độ ẩm không khí, áp suất và ánh sáng.
 void readEnv() {
   if (ahtOk) {
     sensors_event_t hum, temp;
@@ -272,11 +288,13 @@ void readEnv() {
   }
 }
 
+// Đưa số đo hợp lệ hoặc giá trị null vào bản tin.
 void setOrNull(JsonObject o, const char *key, float v, int decimals) {
   if (isnan(v)) o[key] = nullptr;
   else { float p = powf(10, decimals); o[key] = roundf(v * p) / p; }
 }
 
+// Gửi số đo cảm biến định kỳ để cập nhật web và lịch sử.
 void sendTelemetry() {
   JsonDocument doc;
   doc["ts"] = timeSynced() ? epochMs() : 0;
@@ -300,6 +318,7 @@ void sendTelemetry() {
 }
 
 // In số đo ra Serial mỗi 5 giây, kể cả khi chưa có Wi-Fi/MQTT (dùng để hiệu chuẩn)
+// In nhanh trạng thái cảm biến và kết nối lên Serial Monitor.
 void printStatus() {
   Serial.printf("[do] dat %d/%d/%d (tho %d/%d/%d)  nuoc %d(%s)  T=%.1f H=%.1f lux=%.0f  %s  wifi:%s gio:%s mqtt:%s\n",
                 zs[0].moisture, zs[1].moisture, zs[2].moisture, zs[0].raw, zs[1].raw, zs[2].raw,
@@ -310,6 +329,7 @@ void printStatus() {
 
 // ============================================================ bơm
 
+// Bật bơm đã chọn và ghi mốc để giới hạn thời gian tưới.
 void startPump(int z, int seconds, const String &cmdId, bool isAuto) {
   allRelaysOff();
   runningZone = z;
@@ -324,6 +344,7 @@ void startPump(int z, int seconds, const String &cmdId, bool isAuto) {
 }
 
 // aborted = bị ngắt vì mất điều kiện (cạn nước, tắt công tắc AUTO) chứ không phải hết giờ / bị dừng
+// Tắt bơm, cập nhật trạng thái và báo kết quả tưới.
 void stopPump(const char *why, bool aborted) {
   if (runningZone < 0) return;
   int z = runningZone;
@@ -348,6 +369,7 @@ void stopPump(const char *why, bool aborted) {
   stateDirty = true;
 }
 
+// Dừng bơm khi hết thời gian hoặc điều kiện an toàn thay đổi.
 void pumpWatchdog() {
   if (runningZone < 0) return;
   if (!waterOk) { stopPump("Bình cạn nước", true); return; }
@@ -357,6 +379,7 @@ void pumpWatchdog() {
 
 // ============================================================ tự tưới
 
+// Chọn vùng đủ điều kiện tự tưới và áp dụng thời gian chờ ngấm.
 void autoWater() {
   if (runningZone >= 0 || !armed || !waterOk) return;
   static int rr = 0;  // xoay vòng để vùng nào cũng có lượt
@@ -382,6 +405,7 @@ void autoWater() {
 // ============================================================ công tắc AUTO
 
 // Trạng thái tự tưới luôn bằng vị trí thật của công tắc (đã chống dội).
+// Đọc công tắc AUTO và cập nhật quyền tự tưới.
 void checkArmSwitch() {
   int r = digitalRead(ARM_PIN);
   if (r != armLastRead) { armLastRead = r; armChangedAt = millis(); }
@@ -400,6 +424,7 @@ void checkArmSwitch() {
 
 // ============================================================ MQTT
 
+// Kiểm tra lệnh tưới hoặc dừng nhận từ backend trước khi xử lý.
 void handleCommand(JsonDocument &doc) {
   String id = doc["id"] | "";
   int zone = doc["zoneId"] | 0;
@@ -426,6 +451,7 @@ void handleCommand(JsonDocument &doc) {
   startPump(z, cfg[z].pulseSeconds, id, false);
 }
 
+// Kiểm tra, lưu và xác nhận cấu hình tưới mới.
 void handleConfig(JsonDocument &doc) {
   String reqId = doc["reqId"] | "";
   int zone = doc["zoneId"] | 0;
@@ -455,6 +481,7 @@ void handleConfig(JsonDocument &doc) {
   stateDirty = true;
 }
 
+// Giải mã bản tin MQTT và chuyển tới hàm xử lý lệnh hoặc cấu hình.
 void onMqttMessage(char *topic, byte *payload, unsigned int len) {
   String t(topic);
   JsonDocument doc;
@@ -463,6 +490,7 @@ void onMqttMessage(char *topic, byte *payload, unsigned int len) {
   else if (t == topicBase + "config/set") handleConfig(doc);
 }
 
+// Khôi phục kết nối MQTT khi Wi-Fi sẵn sàng và bơm đang rảnh.
 void ensureConnections() {
   if (WiFi.status() != WL_CONNECTED) return;  // WiFi tự kết nối lại (setAutoReconnect)
   if (mqtt.connected()) return;
@@ -499,6 +527,7 @@ void ensureConnections() {
 
 // ============================================================ setup / loop
 
+// Đưa relay về trạng thái an toàn rồi khởi tạo cảm biến, Wi-Fi và MQTT.
 void setup() {
   // An toàn trước tiên: tắt hết relay
   for (int z = 0; z < 3; z++) { pinMode(RELAY_PINS[z], OUTPUT); relayWrite(z, false); }
@@ -548,6 +577,7 @@ void setup() {
   mqtt.setSocketTimeout(3);
 }
 
+// Luân phiên kiểm tra an toàn bơm, cảm biến, MQTT và tự tưới.
 void loop() {
   unsigned long now = millis();
 

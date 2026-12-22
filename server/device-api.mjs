@@ -6,6 +6,7 @@ const routes = {
 
 export const devicePrefix = '/device-api/';
 
+// Ánh xạ đường dẫn web sang các API thiết bị được phép chuyển tiếp.
 export function deviceTarget(method, requestUrl) {
   const url = new URL(requestUrl, 'http://127.0.0.1:3001');
   const path = url.pathname.slice(devicePrefix.length - 1);
@@ -13,10 +14,12 @@ export function deviceTarget(method, requestUrl) {
   return '/api' + path + url.search;
 }
 
+// Dùng phiên FastAPI riêng để chuyển tiếp yêu cầu thiết bị từ backend đăng nhập.
 export function createDeviceClient({ username, password, origin }) {
   let cookie;
   let pendingLogin;
 
+  // Dùng lại phiên FastAPI hoặc chia sẻ một lần đăng nhập đang chờ.
   function login() {
     if (cookie) return Promise.resolve(cookie);
     pendingLogin ??= (async () => {
@@ -36,7 +39,9 @@ export function createDeviceClient({ username, password, origin }) {
     return pendingLogin;
   }
 
+  // Chuyển tiếp yêu cầu thiết bị và thử lại sau khi làm mới phiên FastAPI.
   return async function requestDevice(path, method, body, active) {
+    // Kiểm tra phiên web trước khi gọi API thiết bị.
     async function send(session) {
       if (!active()) return new Response(null, { status: 401 });
       return fetch('http://127.0.0.1:3001' + path, {

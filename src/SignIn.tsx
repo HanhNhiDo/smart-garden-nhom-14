@@ -14,6 +14,7 @@ const demoAuth = isMock && demoCredentials !== undefined;
 const defaultAccount: SessionAccount = { username: 'Nhóm 14', role: 'member' };
 const sessionBase = liveMode ? '/api' : (import.meta.env.VITE_AUTH_BASE_URL || (isMock ? '/api' : apiBase)).replace(/\/$/, '');
 
+// Gửi yêu cầu phiên hoặc tạo tài khoản đến backend xác thực đang dùng.
 async function authRequest(path: '/session' | '/users', method: 'GET' | 'POST' | 'DELETE', body?: object) {
   return fetch(`${sessionBase}${path}`, {
     method, credentials: 'include', cache: 'no-store', signal: AbortSignal.timeout(8000),
@@ -21,6 +22,7 @@ async function authRequest(path: '/session' | '/users', method: 'GET' | 'POST' |
   });
 }
 
+// Chuyển phản hồi đăng nhập hoặc kiểm tra phiên thành tài khoản cho giao diện.
 async function readSession(method: 'GET' | 'POST', body?: object): Promise<SessionAccount | null> {
   const response = await authRequest('/session', method, body);
   if (response.status === 429) throw new Error(rateLimitMessage);
@@ -40,6 +42,7 @@ async function readSession(method: 'GET' | 'POST', body?: object): Promise<Sessi
   return { username: account.username, role: account.role === 'admin' ? 'admin' : 'member' };
 }
 
+// Hiển thị màn hình đăng nhập hoặc giao diện vườn theo trạng thái phiên.
 export default function SignIn() {
   const [session, setSession] = useState<SessionAccount | null>();
   const [username, setUsername] = useState('');
@@ -50,6 +53,7 @@ export default function SignIn() {
 
   useEffect(() => {
     let mounted = true;
+    // Khôi phục phiên khi mở hoặc tải lại trang.
     async function restore() {
       try {
         const account = demoAuth
@@ -60,6 +64,7 @@ export default function SignIn() {
         if (mounted) { setSession(null); setError('Chưa kiểm tra được phiên đăng nhập. Vui lòng thử lại.'); }
       }
     }
+    // Đưa người dùng về màn hình đăng nhập khi phiên hết hạn.
     function expired() {
       setSession(null);
       setError('Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.');
@@ -73,6 +78,7 @@ export default function SignIn() {
   useEffect(() => {
     if (demoAuth || !signedIn) return;
     let active = true;
+    // Kiểm tra định kỳ xem phiên trên backend còn hiệu lực.
     async function checkSession() {
       try {
         const account = await readSession('GET');
@@ -85,6 +91,7 @@ export default function SignIn() {
     return () => { active = false; window.clearInterval(timer); };
   }, [signedIn]);
 
+  // Gửi biểu mẫu đăng nhập và mở giao diện vườn khi xác thực thành công.
   async function submit(e: FormEvent) {
     e.preventDefault();
     if (busy) return;
@@ -100,6 +107,7 @@ export default function SignIn() {
     finally { setBusy(false); }
   }
 
+  // Kết thúc phiên và đưa giao diện về màn hình đăng nhập.
   async function signOut() {
     if (demoAuth) sessionStorage.removeItem(demoSession);
     else {
@@ -109,6 +117,7 @@ export default function SignIn() {
     setError(''); setSession(null);
   }
 
+  // Gửi yêu cầu tạo thành viên và chuyển lỗi API thành thông báo cho biểu mẫu.
   async function createAccount(username: string, password: string) {
     const response = await authRequest('/users', 'POST', { username, password });
     if (response.status === 201) return;

@@ -24,10 +24,12 @@ COOKIE = "sg_session"
 
 
 class ApiError(Exception):
+    # Lưu mã lỗi và thông báo để trả về qua API.
     def __init__(self, status: int, message: str):
         self.status, self.message = status, message
 
 
+# Kiểm tra định kỳ lệnh hết hạn và cập nhật cảnh báo.
 async def _background() -> None:
     while True:
         try:
@@ -39,6 +41,7 @@ async def _background() -> None:
 
 
 @contextlib.asynccontextmanager
+# Khởi tạo PostgreSQL và tác vụ MQTT khi API chạy, rồi dọn tài nguyên khi dừng.
 async def lifespan(_app: FastAPI):
     await db.init_db()
     tasks = [asyncio.create_task(bridge.run()), asyncio.create_task(_background())]
@@ -66,16 +69,19 @@ async def check_origin(request: Request, call_next):
 
 
 @app.exception_handler(ApiError)
+# Trả lỗi nghiệp vụ theo định dạng JSON của API.
 async def _api_error(_req: Request, exc: ApiError):
     return JSONResponse({"message": exc.message}, status_code=exc.status)
 
 
 @app.exception_handler(RequestValidationError)
+# Báo dữ liệu đầu vào không hợp lệ cho giao diện.
 async def _validation_error(_req: Request, _exc: RequestValidationError):
     return JSONResponse({"message": "Dữ liệu gửi lên không hợp lệ."}, status_code=400)
 
 
 @app.exception_handler(StarletteHTTPException)
+# Chuyển lỗi HTTP thành thông báo JSON thống nhất.
 async def _http_error(_req: Request, exc: StarletteHTTPException):
     msg = {404: "Không tìm thấy.", 405: "Phương thức không được hỗ trợ."}.get(exc.status_code, str(exc.detail))
     return JSONResponse({"message": msg}, status_code=exc.status_code)
@@ -84,6 +90,7 @@ async def _http_error(_req: Request, exc: StarletteHTTPException):
 api = APIRouter(prefix="/api")
 
 
+# Đọc nội dung JSON và yêu cầu dữ liệu dạng đối tượng.
 async def _json(request: Request) -> dict:
     try:
         data = await request.json()
@@ -96,6 +103,7 @@ async def _json(request: Request) -> dict:
 
 # ---------------------------------------------------------------- session
 
+# Xác thực cookie phiên trước khi cho truy cập dữ liệu vườn.
 async def require_session(request: Request) -> int:
     token = request.cookies.get(COOKIE)
     if token:
@@ -106,12 +114,14 @@ async def require_session(request: Request) -> int:
     raise ApiError(401, "Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.")
 
 
+# Gắn cookie phiên với thiết lập phù hợp môi trường chạy.
 def _set_cookie(response: Response, token: str, max_age: int) -> None:
     response.set_cookie(COOKIE, token, max_age=max_age, httponly=True, path="/",
                         secure=config.COOKIE_SECURE, samesite="none" if config.COOKIE_CROSS_SITE else "lax")
 
 
 @api.post("/session", status_code=204)
+# Kiểm tra tài khoản PostgreSQL và cấp phiên cho API thiết bị.
 async def login(request: Request, response: Response):
     data = await _json(request)
     username, password = str(data.get("username") or "").strip(), str(data.get("password") or "")
@@ -126,11 +136,13 @@ async def login(request: Request, response: Response):
 
 
 @api.get("/session", status_code=204)
+# Cho giao diện biết phiên hiện tại còn hiệu lực.
 async def session_status(_user: int = Depends(require_session)):
     return None
 
 
 @api.delete("/session", status_code=204)
+# Thu hồi phiên trong PostgreSQL và xóa cookie phía trình duyệt.
 async def logout(request: Request, response: Response):
     token = request.cookies.get(COOKIE)
     if token:
@@ -142,11 +154,13 @@ async def logout(request: Request, response: Response):
 # ---------------------------------------------------------------- garden & readings
 
 @api.get("/garden")
+# Trả ảnh chụp trạng thái vườn cho màn hình tổng quan.
 async def get_garden(_user: int = Depends(require_session)):
     return await garden.garden_json()
 
 
 @api.get("/readings")
+# Kiểm tra bộ lọc và trả lịch sử cảm biến cho biểu đồ.
 async def get_readings(request: Request, _user: int = Depends(require_session)):
     q = request.query_params
     try:
@@ -165,6 +179,7 @@ async def get_readings(request: Request, _user: int = Depends(require_session)):
 
 # ---------------------------------------------------------------- commands
 
+# Chuẩn hóa trạng thái lệnh trước khi trả về web.
 def _command_json(c: dict) -> dict:
     out = {"id": c["id"], "zoneId": c["zone_id"], "action": c["action"], "status": c["status"]}
     if c.get("message"):
@@ -173,6 +188,7 @@ def _command_json(c: dict) -> dict:
 
 
 @api.post("/commands", status_code=202)
+# Kiểm tra điều kiện tưới, lưu lệnh chờ và gửi lệnh tới ESP32 qua MQTT.
 async def post_command(request: Request, response: Response, _user: int = Depends(require_session)):
     data = await _json(request)
     zone_id, action = data.get("zoneId"), data.get("action")
@@ -223,6 +239,7 @@ async def post_command(request: Request, response: Response, _user: int = Depend
 
 
 @api.get("/commands/{cmd_id}")
+# Cho web theo dõi kết quả xử lý lệnh tưới.
 async def get_command(cmd_id: str, _user: int = Depends(require_session)):
     c = await db.fetchone("SELECT * FROM commands WHERE id=%s", (cmd_id,))
     if not c:
@@ -236,6 +253,7 @@ WATERING_KEYS = ("threshold", "mode", "pulseSeconds", "soakSeconds", "maxPulses"
 
 
 @api.put("/zones/{zone_id}/config", status_code=204)
+# Đồng bộ cấu hình tưới với ESP32 trước khi lưu thay đổi.
 async def put_zone_config(zone_id: int, request: Request, _user: int = Depends(require_session)):
     if zone_id not in ZONE_IDS:
         raise ApiError(404, "Không tìm thấy vùng tưới.")
@@ -284,12 +302,14 @@ async def put_zone_config(zone_id: int, request: Request, _user: int = Depends(r
 # ---------------------------------------------------------------- alerts
 
 @api.post("/alerts/{alert_id}/acknowledge", status_code=204)
+# Ghi nhận người dùng đã đọc cảnh báo.
 async def ack_alert(alert_id: str, _user: int = Depends(require_session)):
     if not await db.execute("UPDATE alerts SET acknowledged=true WHERE id=%s", (alert_id,)):
         raise ApiError(404, "Không tìm thấy cảnh báo.")
 
 
 @api.get("/health")
+# Báo trạng thái API, kết nối MQTT và lần gần nhất thấy thiết bị.
 async def health():
     dev = await garden.device_row()
     return {"ok": True, "mqtt": bridge.connected, "deviceOnline": garden.is_online(dev),

@@ -10,20 +10,24 @@ log = logging.getLogger("garden")
 ZONE_IDS = (1, 2, 3)
 
 
+# Dùng UTC làm mốc thời gian chung cho backend.
 def now() -> datetime:
     return datetime.now(UTC)
 
 
+# Đổi thời gian lưu trữ sang chuỗi cho web.
 def iso(dt: datetime | None) -> str | None:
     if dt is None:
         return None
     return dt.astimezone(UTC).isoformat(timespec="milliseconds").replace("+00:00", "Z")
 
 
+# Tạo mã định danh cho bản ghi mới.
 def new_id() -> str:
     return uuid.uuid4().hex
 
 
+# Chuẩn hóa số đo trước khi lưu hoặc trả về web.
 def _num(value, digits=None):
     if value is None:
         return None
@@ -36,6 +40,7 @@ def _num(value, digits=None):
     return round(f) if digits is None else round(f, digits)
 
 
+# Đổi mốc thời gian của ESP32 sang thời gian backend sử dụng.
 def _ts_from_device(ms) -> datetime:
     """Dùng thời gian thiết bị nếu hợp lý (đã đồng bộ NTP), nếu không dùng giờ máy chủ."""
     try:
@@ -47,6 +52,7 @@ def _ts_from_device(ms) -> datetime:
     return now()
 
 
+# Lưu sự kiện vào nhật ký hoạt động của vườn.
 async def add_activity(zone_id: int | None, message: str, status: str, ts: datetime | None = None) -> None:
     await db.execute("INSERT INTO activities (id, ts, zone_id, message, status) VALUES (%s, %s, %s, %s, %s)",
                      (new_id(), ts or now(), zone_id, message, status))
@@ -54,10 +60,12 @@ async def add_activity(zone_id: int | None, message: str, status: str, ts: datet
 
 # ---------------------------------------------------------------- device messages
 
+# Cập nhật lần liên lạc gần nhất của thiết bị.
 async def touch_device() -> None:
     await db.execute("UPDATE device SET last_seen = now(), online = true WHERE id = %s", (config.DEVICE_ID,))
 
 
+# Phân loại bản tin MQTT và chuyển đến hàm xử lý tương ứng.
 async def handle_message(subtopic: str, payload: bytes, retained: bool = False) -> None:
     """subtopic là phần sau `sg/<deviceId>/`.
 
@@ -114,6 +122,7 @@ async def handle_message(subtopic: str, payload: bytes, retained: bool = False) 
     await evaluate_alerts()
 
 
+# Cập nhật số đo hiện tại và lưu lịch sử cảm biến.
 async def on_telemetry(data: dict) -> None:
     ts = _ts_from_device(data.get("ts"))
     env = data.get("env") or {}
@@ -137,6 +146,7 @@ async def on_telemetry(data: dict) -> None:
             "ON CONFLICT DO NOTHING", (ts, z["id"], m, t, h, light))
 
 
+# Đồng bộ trạng thái bơm, công tắc AUTO và cấu hình từ ESP32.
 async def on_state(data: dict, retained: bool = False) -> None:
     sets, params = [], []
     if isinstance(data.get("armed"), bool):
@@ -158,6 +168,7 @@ async def on_state(data: dict, retained: bool = False) -> None:
                 (c["threshold"], c["mode"], c["pulseSeconds"], c["soakSeconds"], c["maxPulses"], c["id"]))
 
 
+# Ghi tiến độ lệnh tưới theo phản hồi từ board.
 async def on_cmd_ack(data: dict) -> None:
     cid, status = str(data.get("id") or ""), data.get("status")
     if status not in ("running", "completed", "failed"):
@@ -194,6 +205,7 @@ async def on_cmd_ack(data: dict) -> None:
 
 # ---------------------------------------------------------------- validation
 
+# Kiểm tra thông số tưới nằm trong giới hạn firmware hỗ trợ.
 def valid_watering(c: dict) -> bool:
     def is_int(v):
         return isinstance(v, int) and not isinstance(v, bool)
@@ -206,10 +218,12 @@ def valid_watering(c: dict) -> bool:
 
 # ---------------------------------------------------------------- device status helpers
 
+# Đọc bản ghi trạng thái thiết bị từ PostgreSQL.
 async def device_row() -> dict:
     return await db.fetchone("SELECT * FROM device WHERE id=%s", (config.DEVICE_ID,))
 
 
+# Dựa trên trạng thái kết nối và độ mới của bản tin để xác định online.
 def is_online(dev: dict) -> bool:
     if not dev["online"] or dev["last_seen"] is None:
         return False
@@ -218,6 +232,7 @@ def is_online(dev: dict) -> bool:
 
 # ---------------------------------------------------------------- alerts
 
+# Mở hoặc kết thúc cảnh báo theo tình trạng hiện tại của vườn.
 async def evaluate_alerts() -> None:
     dev = await device_row()
     zones = await db.fetch("SELECT * FROM zones ORDER BY id")
@@ -262,6 +277,7 @@ async def evaluate_alerts() -> None:
 
 # ---------------------------------------------------------------- command timeouts
 
+# Đánh dấu thất bại các lệnh quá hạn chờ thiết bị phản hồi.
 async def expire_commands() -> None:
     rows = await db.fetch(
         "UPDATE commands SET status='failed', finished_at=now(), "
@@ -281,6 +297,7 @@ async def expire_commands() -> None:
 
 # ---------------------------------------------------------------- web payloads
 
+# Định dạng dữ liệu một vùng tưới theo hợp đồng API.
 def zone_json(z: dict) -> dict:
     return {
         "id": z["id"], "name": z["name"], "plant": z["plant"], "location": z["location"],
@@ -290,6 +307,7 @@ def zone_json(z: dict) -> dict:
     }
 
 
+# Gộp thiết bị, vùng tưới, cảnh báo và nhật ký cho màn hình tổng quan.
 async def garden_json() -> dict:
     dev = await device_row()
     zones = await db.fetch("SELECT * FROM zones ORDER BY id")
@@ -319,6 +337,7 @@ async def garden_json() -> dict:
     }
 
 
+# Gom số đo theo khoảng thời gian để giới hạn điểm trên biểu đồ.
 async def readings_json(start: datetime, end: datetime, zone_id: int | None, limit: int) -> list[dict]:
     zones = 1 if zone_id else len(ZONE_IDS)
     # date_bin có thể chạm per_zone + 1 bucket (lệch hai đầu); trừ 1 để LIMIT không cắt mất bucket mới nhất.
@@ -342,6 +361,7 @@ async def readings_json(start: datetime, end: datetime, zone_id: int | None, lim
     } for r in rows]
 
 
+# Chuẩn hóa mốc thời gian truy vấn về UTC.
 def parse_iso(value: str) -> datetime:
     dt = datetime.fromisoformat(value.replace("Z", "+00:00"))
     if dt.tzinfo is None:

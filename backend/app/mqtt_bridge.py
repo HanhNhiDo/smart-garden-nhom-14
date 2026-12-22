@@ -14,15 +14,18 @@ log = logging.getLogger("sg.mqtt")
 
 
 class Bridge:
+    # Chuẩn bị tiền tố topic và danh sách yêu cầu cấu hình đang chờ.
     def __init__(self) -> None:
         self.client: aiomqtt.Client | None = None
         self.prefix = f"sg/{config.DEVICE_ID}/"
         self._config_waiters: dict[str, asyncio.Future] = {}
 
     @property
+    # Cho API biết cầu nối MQTT có thể gửi dữ liệu hay chưa.
     def connected(self) -> bool:
         return self.client is not None
 
+    # Duy trì kết nối broker và chuyển bản tin thiết bị vào luồng xử lý vườn.
     async def run(self) -> None:
         while True:
             try:
@@ -47,11 +50,13 @@ class Bridge:
                 self.client = None
             await asyncio.sleep(3)
 
+    # Gửi JSON lên topic của thiết bị đang quản lý.
     async def publish(self, sub: str, data: dict) -> None:
         if not self.client:
             raise ConnectionError("Máy chủ chưa kết nối được MQTT broker.")
         await self.client.publish(self.prefix + sub, json.dumps(data, ensure_ascii=False), qos=1, retain=False)
 
+    # Gửi cấu hình và chờ ESP32 xác nhận theo mã yêu cầu.
     async def request_config(self, payload: dict, timeout: float) -> dict:
         """Gửi config/set và chờ config/ack có cùng reqId."""
         req_id = payload["reqId"]
@@ -63,6 +68,7 @@ class Bridge:
         finally:
             self._config_waiters.pop(req_id, None)
 
+    # Ghép phản hồi từ ESP32 với yêu cầu cấu hình đang chờ.
     def resolve_config(self, data: dict) -> None:
         fut = self._config_waiters.get(str(data.get("reqId") or ""))
         if fut and not fut.done():
