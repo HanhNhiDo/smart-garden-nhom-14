@@ -237,6 +237,29 @@ export default function App({ account, onSignOut, onCreateAccount }: {
     </Modal>}
     {configZone && <Modal title={`Cấu hình vùng ${configZone.id}`} close={() => setConfigZone(null)}><ConfigForm zone={configZone} close={() => setConfigZone(null)} saved={async () => { await refresh(); setToast('Đã lưu cài đặt.'); }} /></Modal>}
     {waterZone && garden && <Modal title={`Tưới vùng ${waterZone.id}?`} close={() => { if (!sending) setWaterZone(null); }}><div className="water-confirm"><p><strong>{waterZone.plant}</strong>{waterZone.location && ` · ${waterZone.location}`}</p><p>Thời gian tưới: {waterZone.pulseSeconds} giây.</p>{blockedReason(garden, waterZone.id) && <p className="error">{blockedReason(garden, waterZone.id)}</p>}<div className="modal-actions"><button className="btn secondary" onClick={() => setWaterZone(null)} disabled={sending}>Hủy</button><button className="btn primary" disabled={sending || pending || !!error || !!blockedReason(garden, waterZone.id)} onClick={() => void send(waterZone.id, 'water')}>{sending ? <LoaderCircle className="spin" size={16} /> : <Droplets size={16} />} Bắt đầu tưới</button></div></div></Modal>}
-    {help && <Modal title="Hướng dẫn sử dụng" close={() => setHelp(false)}><div className="help-content"><p>Smart Garden giúp bạn theo dõi và tưới ba vùng trồng. Mỗi vùng có cảm biến độ ẩm đất và bơm riêng. Chỉ một vùng được tưới tại một thời điểm.</p><h3>Cách tưới cây</h3><p>Trước khi tưới, kiểm tra kết nối và nước trong bình. Chọn “Tưới ngay” ở vùng cần tưới. Để tưới tự động, gạt công tắc AUTO trên thiết bị sang bật, rồi chọn chế độ và đặt ngưỡng độ ẩm trong Cài đặt.</p><h3>Cách đọc số liệu</h3><p>Chỉ số ẩm đất và ánh sáng nằm trong khoảng 0–100 để so sánh, không phải phép đo chính xác. Cảm biến mực nước chỉ cho biết bình còn đủ nước hay đã cạn.</p><h3>Khi không tưới được</h3><p>Kiểm tra nguồn điện, Wi-Fi, nước trong bình và dây cảm biến. Sau khi thêm nước, thiết bị tự cho tưới lại sau vài giây.</p><button className="btn primary" onClick={() => setHelp(false)}>Đã hiểu <Check size={16} /></button></div></Modal>}
+    {help && <Modal title="Hướng dẫn sử dụng" close={() => setHelp(false)}>
+      <div className="help-content">
+        <p>Smart Garden theo dõi ba vùng trồng và chỉ chạy một bơm tại mỗi thời điểm. Để tưới thủ công, chọn “Tưới ngay” ở vùng cần tưới.</p>
+
+        <h3>Chu kỳ cập nhật</h3>
+        <p>ESP32 đọc mực nước mỗi 2 giây, đọc độ ẩm đất mỗi 2 giây khi bơm đang nghỉ và đọc cảm biến môi trường mỗi 10 giây. Khi kết nối MQTT, board gửi số đo mỗi 30 giây và gửi trạng thái khi có thay đổi. Web làm mới tổng quan mỗi 3 giây.</p>
+        <h3>Cách đọc các chỉ số</h3>
+        <p><strong>Độ ẩm đất (0–100).</strong> Mỗi vùng có một đầu dò riêng. Chỉ số càng thấp thì đất càng khô theo mốc hiệu chuẩn của đầu dò. ESP32 so chỉ số này với ngưỡng của vùng để quyết định có tự tưới hay không.</p>
+        <p><strong>Ánh sáng (0–100).</strong> Chỉ số càng cao thì vị trí đặt cảm biến càng sáng. Web hiển thị mức sáng tương đối được quy đổi từ số đo lux.</p>
+        <p><strong>Nhiệt độ (°C).</strong> Cho biết nhiệt độ không khí tại vị trí đặt cảm biến.</p>
+        <p><strong>Độ ẩm không khí (%).</strong> Cho biết độ ẩm tương đối của không khí quanh cảm biến. Giá trị càng cao thì không khí càng ẩm.</p>
+        <p>Xem số đo mới nhất ở mục Tổng quan hoặc chọn từng chỉ số trong mục Lịch sử để theo dõi biến động.</p>
+
+        <h3>Tưới tự động</h3>
+        <p>Bật công tắc AUTO trên ESP32 và chọn chế độ Tự động cho vùng trong Cài đặt. Vùng chỉ tự tưới khi độ ẩm đọc được hợp lệ và thấp hơn ngưỡng, bình còn đủ nước và không có bơm nào đang chạy.</p>
+        <p>Mặc định trên ESP32, cả ba vùng dùng chế độ Tự động với ngưỡng lần lượt là <strong>45, 35 và 20 trên 100</strong>. Mỗi lần bơm chạy <strong>3 giây</strong>, chờ nước ngấm <strong>120 giây</strong> và tối đa <strong>3 lần mỗi lượt</strong>. Nếu đã tưới đủ số lần mà đất vẫn khô, vùng đó nghỉ 30 phút.</p>
+        <p>Nếu đã chỉnh thông số, xem giá trị đang áp dụng cho từng vùng ở mục Cài đặt.</p>
+
+        <h3>Báo cạn nước</h3>
+        <p>Khi thiết bị đang chạy, <strong>3 lần đọc liên tiếp dưới 300</strong> theo giá trị thô của cảm biến sẽ báo cạn, dừng bơm đang chạy và khóa cả tưới tay lẫn tự động. Sau khi thêm nước, <strong>3 lần đọc liên tiếp trên 450</strong> sẽ cho phép tưới lại. Từ 300 đến 450, thiết bị giữ trạng thái trước đó.</p>
+        <p>Khi khởi động, ESP32 dùng lần đọc đầu tiên. Giá trị dưới 300 sẽ báo cạn ngay. Nếu đã thêm nước mà vẫn báo cạn, kiểm tra dây cảm biến và nguồn điện của thiết bị.</p>
+        <button className="btn primary" onClick={() => setHelp(false)}>Đã hiểu <Check size={16} /></button>
+      </div>
+    </Modal>}
   </div>;
 }

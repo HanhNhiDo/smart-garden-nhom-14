@@ -31,29 +31,29 @@
 #define FW_VERSION "1.1.0"  // 1.1.0: công tắc GPIO23 thành công tắc AUTO
 
 // ---------------- Chân ----------------
-const int SOIL_PINS[3]   = {34, 35, 32};
-const int WATER_S_PIN    = 33;
-const int WATER_PWR_PIN  = 19;
-const int RELAY_PINS[3]  = {25, 26, 27};
+const int SOIL_PINS[3]   = {34, 35, 32};  // Đọc độ ẩm đất vùng 1, 2, 3
+const int WATER_S_PIN    = 33;  // Đọc tín hiệu mực nước
+const int WATER_PWR_PIN  = 19;  // Cấp điện cho cảm biến mực nước (chống ăn mòn điện cực)
+const int RELAY_PINS[3]  = {25, 26, 27};  // Điều khiển 3 relay (vùng 1, 2, 3)
 // Mức điện áp làm relay ĐÓNG (bơm chạy): 2 kênh kích thấp, 1 kênh (GPIO27) kích cao
 const int RELAY_ON_LEVEL[3] = {LOW, LOW, HIGH};
 // Công tắc AUTO (tên cũ: ARM): một đầu vào GPIO23, đầu kia vào GND. Gạt BẬT = chân xuống LOW = cho phép tự tưới.
-const int ARM_PIN = 23;
+const int ARM_PIN = 23; 
 
 // ---------------- Thời gian ----------------
-const unsigned long SOIL_READ_MS   = 2000;
-const unsigned long WATER_READ_MS  = 2000;
-const unsigned long ENV_READ_MS    = 10000;
+const unsigned long SOIL_READ_MS   = 2000;  // Chu kỳ đọc độ ẩm đất 
+const unsigned long WATER_READ_MS  = 2000;  // Chu kỳ kiểm tra mực nước
+const unsigned long ENV_READ_MS    = 10000;  // Chu kỳ đọc nhiệt độ, độ ẩm, áp suất, ánh sáng
 const unsigned long AUTO_COOLDOWN_MS = 30UL * 60UL * 1000UL;  // nghỉ sau khi tưới tối đa mà đất vẫn khô
-const unsigned long ARM_DEBOUNCE_MS = 60;
+const unsigned long ARM_DEBOUNCE_MS = 60;  // Thời gian chống dội khi đọc công tắc AUTO (GPIO23)
 
 // ---------------- Kiểu dữ liệu ----------------
 struct ZoneCfg {
-  uint8_t threshold;     // 0..100
-  bool autoMode;
-  uint8_t pulseSeconds;  // 1..3
-  uint16_t soakSeconds;  // 60..600
-  uint8_t maxPulses;     // 1..3
+  uint8_t threshold;     // 0..100 - Độ ẩm đất ngưỡng để tự tưới
+  bool autoMode;         // Vùng có tham gia tự tưới hay không  
+  uint8_t pulseSeconds;  // 1..3 - Thời gian bật bơm mỗi xung tưới
+  uint16_t soakSeconds;  // 60..600 - Thời gian chờ ngấm sau mỗi xung tưới
+  uint8_t maxPulses;     // 1..3 - Số xung tưới tối đa mỗi lượt tự động (sau đó nghỉ 30 phút)
 };
 
 struct ZoneState {
@@ -100,7 +100,7 @@ String topicBase = String("sg/") + DEVICE_ID + "/";
 unsigned long lastSoilMs = 0, lastWaterMs = 0, lastEnvMs = 0, lastTelemetryMs = 0, lastMqttTryMs = 0, lastPrintMs = 0;
 bool stateDirty = true;
 
-// ============================================================ tiện ích
+// ========================================================= tiện ích
 
 // Kiểm tra board đã có giờ để gửi dữ liệu hoặc kết nối TLS.
 bool timeSynced() { return time(nullptr) > 1700000000; }
@@ -181,7 +181,7 @@ void sendState() {
   if (publishJson("state", doc, true)) stateDirty = false;
 }
 
-// ============================================================ cấu hình (NVS)
+// ===================================================== cấu hình (NVS)
 
 // Kiểm tra thông số tưới trước khi áp dụng lên board.
 bool validCfg(int threshold, const char *mode, int pulse, int soak, int maxP) {
@@ -215,7 +215,7 @@ void saveConfig(int z) {
   prefs.end();
 }
 
-// ============================================================ cảm biến
+// ========================================================= cảm biến
 
 // Lọc nhiễu ADC bằng trung vị của năm lần đọc.
 int readMedian5(int pin) {
@@ -327,7 +327,7 @@ void printStatus() {
                 mqtt.connected() ? "ok" : "--");
 }
 
-// ============================================================ bơm
+// ========================================================= bơm
 
 // Bật bơm đã chọn và ghi mốc để giới hạn thời gian tưới.
 void startPump(int z, int seconds, const String &cmdId, bool isAuto) {
@@ -377,7 +377,7 @@ void pumpWatchdog() {
   if (millis() - pumpStartMs >= pumpDurMs) stopPump("hết thời gian xung", false);
 }
 
-// ============================================================ tự tưới
+// ========================================================= tự tưới
 
 // Chọn vùng đủ điều kiện tự tưới và áp dụng thời gian chờ ngấm.
 void autoWater() {
@@ -525,7 +525,7 @@ void ensureConnections() {
   }
 }
 
-// ============================================================ setup / loop
+// ======================================================= setup / loop
 
 // Đưa relay về trạng thái an toàn rồi khởi tạo cảm biến, Wi-Fi và MQTT.
 void setup() {
